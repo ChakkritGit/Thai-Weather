@@ -33,7 +33,10 @@ case "$name" in
       [ -n "$ip" ] && hosts="$hosts --add-host $c:$ip"
     done
     # shellcheck disable=SC2086 # $hosts is a list of flags
+    # the app's commit as Next's deployment id (version skew: see next.Dockerfile)
+    dpl=$(git -C "$REPOS/$name" rev-parse --short=12 HEAD)
     docker buildx build --load -t "apps-$name:local" -f next.Dockerfile --target bun --network host $hosts \
+      --build-arg NEXT_DEPLOYMENT_ID="$dpl" \
       --build-context app="$REPOS/$name" --secret id=env,src="$ENVS/$name.env" . ;;
   *) echo "unknown app: $name" >&2; exit 2 ;;
 esac

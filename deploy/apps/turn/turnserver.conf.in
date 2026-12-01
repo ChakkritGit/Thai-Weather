@@ -35,10 +35,9 @@ total-quota=120
 max-bps=500000
 stale-nonce=600
 
+# coturn 4.18: DTLS, RFC 5780 and the old STUN MAPPED-ADDRESS are off unless asked for (no-dtls,
+# no-rfc5780 and no-stun-backward-compatibility are gone, and logged a bad-format warning at every start)
 no-tls
-no-dtls
-no-rfc5780
-no-stun-backward-compatibility
 response-origin-only-with-rfc5780
 no-software-attribute
 log-file=stdout

@@ -109,6 +109,14 @@ fn git_head(repo: &Path) -> Option<Value> {
     Some(json!({"commit":commit,"branch":branch,"url":url}))
 }
 fn cmd(args: &[String], cwd: Option<&Path>, env: &[(&str, &str)]) -> BundleResult<()> {
+    run(args, cwd, env, false)
+}
+/// Archive a live volume: GNU tar exits 1 when a file changes while it reads it, which a running app causes;
+/// the archive is still complete, so that alone does not fail the bundle.
+fn tar_live(args: &[String]) -> BundleResult<()> {
+    run(args, None, &[], true)
+}
+fn run(args: &[String], cwd: Option<&Path>, env: &[(&str, &str)], changed_ok: bool) -> BundleResult<()> {
     let mut c = Command::new(&args[0]);
     c.args(&args[1..]);
     if let Some(p) = cwd {
@@ -118,10 +126,14 @@ fn cmd(args: &[String], cwd: Option<&Path>, env: &[(&str, &str)]) -> BundleResul
         c.env(k, v);
     }
     let out = c.output()?;
-    if !out.status.success() {
-        return Err(format!("{} failed ({})", args[0], out.status.code().unwrap_or(-1)).into());
+    let err = String::from_utf8_lossy(&out.stderr);
+    let code = out.status.code().unwrap_or(-1);
+    if out.status.success() || (changed_ok && code == 1 && err.contains("file changed as we read it")) {
+        return Ok(());
     }
-    Ok(())
+    // the last stderr line names the cause (pg_dump connection, tar path); secrets only ever go in via env
+    let last: String = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(200).collect();
+    Err(format!("{} failed ({code}): {last}", args[0]).into())
 }
 fn args(a: &[&str]) -> Vec<String> {
     a.iter().map(|s| s.to_string()).collect()
@@ -180,19 +192,15 @@ impl Backups {
                 }
                 self.step(&format!("สำรอง volume {name}"));
                 let dest = payload.join("volumes").join(format!("{name}.tar.gz"));
-                cmd(
-                    &args(&[
-                        "tar",
-                        "--numeric-owner",
-                        "-czf",
-                        &p(&dest),
-                        "-C",
-                        &p(&data),
-                        ".",
-                    ]),
-                    None,
-                    &[],
-                )?;
+                tar_live(&args(&[
+                    "tar",
+                    "--numeric-owner",
+                    "-czf",
+                    &p(&dest),
+                    "-C",
+                    &p(&data),
+                    ".",
+                ]))?;
                 sizes.insert(name, json!(fs::metadata(dest)?.len()));
             }
             self.step("สำรองการตั้งค่า");
@@ -307,9 +315,10 @@ impl Backups {
             Ok(())
         })();
         if let Err(e) = result {
+            let step = self.job.locked().as_ref().and_then(|j| j["step"].as_str().map(str::to_owned)).unwrap_or_default();
             self.job.locked().as_mut().unwrap()["error"] = json!(e.to_string());
             let _ = fs::remove_file(self.out.join(format!("{name}.part")));
-            eprintln!("bundle failed");
+            eprintln!("bundle failed at {step}: {e}");
         }
         let _ = fs::remove_dir_all(work);
     }
