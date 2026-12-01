@@ -717,6 +717,22 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   packages; typecheck/lint/tests/builds passed. Portfolio, Spent-Cost and Whiteboard are not checked out on the
   Mac: they were cloned into a scratch directory for this. A fresh clone needs `next typegen` (or a build) before
   `tsc`: `next-env.d.ts` is gitignored and declares the image imports.
+- 2026-12-01 (owner: "ตรวจสอบ Dock อัปเดทแก้แพทช์", then approved the host reboot): the nightly scan showed 0
+  critical and HIGH fixes in 13 images. 38dc8c5/d64c09e: `ALPINE_UPDATES`/`DEBIAN_UPDATES` 2026-12-01 (Next runtimes,
+  weather web, weather API), and the same args added to `db/Dockerfile`, `turn/Dockerfile` and `npm/Dockerfile`
+  (they had none, so their cached upgrade layer never reran). Backup pins OpenSSL 3.5.9-r2 and zstd-libs 1.6.0-r1
+  (1.5.7-r0 had left the 3.22 index, so the old pin list no longer resolved). Fixed: OpenSSL CVE-2026-124709,
+  libxml2 (db, symos-accounts-db, TURN), krb5 1.21.3-5+deb13u2 (NPM), libzstd (API). Sandboxed Trivy on all 11
+  rebuilt images: 0 fixable CRITICAL/HIGH. Rolled out: web + five Next apps by rollout.sh, backup, TURN, apps-db and
+  symos-accounts-db (apps-db-backup ran first; symos-accounts-db dumped to `/root/symos-accounts-db-20261201.sql`,
+  0600), apps-rest restarted, api + verify with the refresher idle and run `20261201T1100Z` 4.2 h old (same run
+  after), NPM after a candidate on copied volumes answered all 13 hostnames like the live proxy. Portainer: the
+  `lts` tag is now 2.45.4 (2026-11-18) but still bundles the same 7 HIGH (containerd 2.2.5, docker/cli 28.5.1,
+  buildkit 0.25.1, go-archive 0.1.0, x/net 0.60.0): stays on 2.45.3. Host: Docker CE 29.10.1, systemd
+  255.4-1ubuntu8.19, sqlite, then OpenSSL 3.0.13-0ubuntu3.17 (phased, so `apt upgrade` held it; installed with
+  `--only-upgrade`), rebooted into 6.8.0-151 at 22:46; all 31 containers back healthy, sites 200 within ~30 s of
+  boot, reboot-required gone, needrestart clean. Scripts run on the VPS as `systemd-run` units: a `nohup ... &`
+  started over SSH died with the session.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
