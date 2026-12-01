@@ -22,7 +22,7 @@ LABEL com.chakkrit.stack="next-bun-rust"
 # musl do not wait for the next base image (owner, 2026-10-25, after the first image scan). Bump
 # ALPINE_UPDATES when a scan reports a new Alpine fix: the cached upgrade layer otherwise keeps the old
 # packages (2026-11-18: all five Next images still had zlib 1.3.2-r1 after 1.4-r0 shipped).
-ARG ALPINE_UPDATES=2026-11-18
+ARG ALPINE_UPDATES=2026-12-01
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
@@ -38,7 +38,7 @@ CMD ["bun", "server.js"]
 
 # Retain an explicit Node target for runtime comparisons and recovery.
 FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS node
-ARG ALPINE_UPDATES=2026-11-18
+ARG ALPINE_UPDATES=2026-12-01
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

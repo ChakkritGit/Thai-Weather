@@ -16,7 +16,7 @@ LABEL org.opencontainers.image.source="https://github.com/ChakkritGit/Thai-Weath
 # Alpine's stable branch only takes security and bug fixes; apply them at build time so OpenSSL, zlib and
 # musl do not wait for the next base image (owner, 2026-10-25, after the first image scan). Bump
 # ALPINE_UPDATES when a scan reports a new Alpine fix, so the cached upgrade layer runs again.
-ARG ALPINE_UPDATES=2026-11-18
+ARG ALPINE_UPDATES=2026-12-01
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

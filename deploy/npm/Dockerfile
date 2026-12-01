@@ -20,8 +20,10 @@ RUN npm pack --silent proxy-addr@2.0.8 body-parser@2.4.0 qs@6.16.1 fast-uri@3.1.
     brace-expansion@5.0.12 undici@8.12.2 basic-ftp@6.2.1 >/dev/null
 
 FROM jc21/nginx-proxy-manager@sha256:4393e642e233e5efd5adeb7f10918d4aaea71c9ed875b94190273fc8e87f9594
-# nodejs is held: NodeSource's package would replace the patched binary copied below
-RUN apt-mark hold nodejs >/dev/null \
+# nodejs is held: NodeSource's package would replace the patched binary copied below. Bump DEBIAN_UPDATES when
+# a scan reports a new Debian fix, so the cached upgrade layer runs again.
+ARG DEBIAN_UPDATES=2026-12-01
+RUN echo "Debian updates as of $DEBIAN_UPDATES" && apt-mark hold nodejs >/dev/null \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
