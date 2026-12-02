@@ -1944,3 +1944,23 @@ button {
 .mlp-run { display: grid; justify-items: start; gap: 2px; }
 .mlp-run small { font-size: var(--font-size-xs); }
 .verify-chart .verify-legend span { white-space: nowrap; }
+
+/* The map without WebGL (WeatherMap: iOS Lockdown Mode turns it off): a note where the map would be */
+.map-unavailable {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  max-width: 34rem;
+  margin: 0 auto;
+  text-align: center;
+  color: var(--color-fg-default);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.map-unavailable-how {
+  color: var(--color-fg-muted);
+}

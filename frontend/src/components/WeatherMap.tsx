@@ -115,7 +115,7 @@ function arrowImage(): ImageData {
 
 export function WeatherMap(props: Props) {
   const { run, layer, windLayer, index, res, lut, theme, showGrid, selected, onSelect, onMap, onLoading } = props;
-  const { lang, pick } = useT();
+  const { lang, pick, t } = useT();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -127,6 +127,8 @@ export function WeatherMap(props: Props) {
   const cityMarkers = useRef<maplibregl.Marker[]>([]);
   const airMarkers = useRef<maplibregl.Marker[]>([]);
   const [hover, setHover] = useState<{ x: number; y: number; text: string; place: string } | null>(null);
+  // no WebGL (iOS Lockdown Mode turns it off): MapLibre cannot draw at all, so the map says why instead of staying blank
+  const [noGl, setNoGl] = useState(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   // the hover read-out tells the PM2.5 forecast while it has the map
@@ -139,22 +141,36 @@ export function WeatherMap(props: Props) {
   useEffect(() => {
     // the worker module is served from public/ (scripts/copy-maplibre-worker.mjs), same origin
     maplibregl.setWorkerUrl(`/maplibre/${maplibregl.getVersion()}/maplibre-gl-worker.mjs`);
-    const map = new maplibregl.Map({
-      container: container.current!,
-      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': token('--color-map-ocean') } }] },
-      bounds: THAILAND,
-      fitBoundsOptions: { padding: 24 },
-      // phones: the bottom sheet covers the lower ~60 % of the map, so leave room to lift the south above it
-      maxBounds: [
-        [fineBounds.west - 4, fineBounds.south - (window.matchMedia('(max-width: 860px)').matches ? 12 : 3)],
-        [fineBounds.east + 4, fineBounds.north + 3],
-      ],
-      minZoom: 4,
-      maxZoom: 11,
-      dragRotate: false,
-      pitchWithRotate: false,
-      attributionControl: false,
-    });
+    const unavailable = () => {
+      setNoGl(true);
+      window.dispatchEvent(new Event(MAP_READY_EVENT)); // nothing to wait for: lift the opening splash now
+    };
+    if (!webglAvailable()) {
+      unavailable();
+      return;
+    }
+    let map: MLMap;
+    try {
+      map = new maplibregl.Map({
+        container: container.current!,
+        style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': token('--color-map-ocean') } }] },
+        bounds: THAILAND,
+        fitBoundsOptions: { padding: 24 },
+        // phones: the bottom sheet covers the lower ~60 % of the map, so leave room to lift the south above it
+        maxBounds: [
+          [fineBounds.west - 4, fineBounds.south - (window.matchMedia('(max-width: 860px)').matches ? 12 : 3)],
+          [fineBounds.east + 4, fineBounds.north + 3],
+        ],
+        minZoom: 4,
+        maxZoom: 11,
+        dragRotate: false,
+        pitchWithRotate: false,
+        attributionControl: false,
+      });
+    } catch {
+      unavailable();
+      return;
+    }
     map.touchZoomRotate.disableRotation();
     // iOS Safari: cancel its own pinch gesture over the map, otherwise it may zoom the page instead of the map
     const el = container.current!;
@@ -633,6 +649,12 @@ export function WeatherMap(props: Props) {
   return (
     <div className={props.className} role="region" aria-label={props.ariaLabel}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+      {noGl && (
+        <div className="map-unavailable" role="note">
+          <p>{t('mapUnavailable')}</p>
+          <p className="map-unavailable-how">{t('mapUnavailableHow')}</p>
+        </div>
+      )}
       {hover && (
         <div className="map-tooltip" style={{ left: hover.x, top: hover.y }}>
           <b>{hover.text}</b>
@@ -642,4 +664,14 @@ export function WeatherMap(props: Props) {
       )}
     </div>
   );
+}
+
+/** What MapLibre itself needs: a WebGL context (2, or 1 as its fallback). */
+function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') ?? c.getContext('webgl'));
+  } catch {
+    return false;
+  }
 }

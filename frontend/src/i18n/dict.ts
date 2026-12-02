@@ -28,6 +28,14 @@ export const dict = {
     en: 'The first forecast run is being computed – this takes about a minute',
   },
   retry: { th: 'ลองใหม่', en: 'Retry' },
+  mapUnavailable: {
+    th: 'แผนที่ต้องใช้ WebGL ซึ่งเบราว์เซอร์นี้ปิดอยู่ (เช่น โหมดล็อคดาวน์ของ iPhone) ส่วนอื่นของหน้ายังใช้ได้ตามปกติ',
+    en: 'The map needs WebGL, which this browser has turned off (iPhone Lockdown Mode, for one). The rest of the page still works.',
+  },
+  mapUnavailableHow: {
+    th: 'เปิดเฉพาะเว็บนี้: ใน Safari แตะปุ่ม aA ที่แถบที่อยู่ › การตั้งค่าเว็บไซต์ › ปิดโหมดล็อคดาวน์ แล้วโหลดหน้าใหม่',
+    en: 'To allow it for this site only: in Safari tap aA in the address bar › Website Settings › turn off Lockdown Mode, then reload.',
+  },
   clickHint: { th: 'แตะบนแผนที่เพื่อดูพยากรณ์รายจุด', en: 'Tap the map for a point forecast' },
   elevation: { th: 'ความสูง', en: 'Elevation' },
   modelElevation: { th: 'ความสูงในโมเดล {km} กม.', en: 'Height in {km} km model' },
