@@ -4,4 +4,7 @@
 # cached upgrade layer runs again. Stable line, slim: core nginx only (auth_request, proxy).
 FROM nginx:1.30.8-alpine3.24-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900
 ARG ALPINE_UPDATES=2026-12-03
-RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache
+# Every package except nginx itself: a plain `apk upgrade` swaps nginx.org's package for Alpine's own nginx
+# (different nginx.conf without conf.d, logs under /var/lib/nginx), and Dock's config then fails to load.
+RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache $(apk info | grep -vx nginx) \
+ && apk info -v nginx | grep -qx nginx-1.30.8-r1 && test -d /etc/nginx/conf.d
