@@ -7,4 +7,4 @@ ARG ALPINE_UPDATES=2026-12-03
 # Every package except nginx itself: a plain `apk upgrade` swaps nginx.org's package for Alpine's own nginx
 # (different nginx.conf without conf.d, logs under /var/lib/nginx), and Dock's config then fails to load.
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache $(apk info | grep -vx nginx) \
- && apk info -v nginx | grep -qx nginx-1.30.8-r1 && test -d /etc/nginx/conf.d
+ && grep -q "include /etc/nginx/conf.d/\*.conf" /etc/nginx/nginx.conf
