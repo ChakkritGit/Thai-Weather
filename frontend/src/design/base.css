@@ -1945,7 +1945,7 @@ button {
 .mlp-run small { font-size: var(--font-size-xs); }
 .verify-chart .verify-legend span { white-space: nowrap; }
 
-/* The map without WebGL (WeatherMap: iOS Lockdown Mode turns it off): a note where the map would be */
+/* No map at all (WeatherMap: neither MapLibre nor its Canvas 2D stand-in could start): a note where it would be */
 .map-unavailable {
   position: absolute;
   inset: 0;
@@ -1959,8 +1959,4 @@ button {
   color: var(--color-fg-default);
   font-size: var(--font-size-sm);
   line-height: 1.5;
-}
-
-.map-unavailable-how {
-  color: var(--color-fg-muted);
 }

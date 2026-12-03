@@ -3,12 +3,14 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { Map as MLMap } from 'maplibre-gl';
 import { createMapGlass } from '../lib/mapGlass';
+import { FlatMap } from '../lib/flatMap';
 
 /** One map's glass layer over the page's glass elements; true once it has drawn. */
 function useGlassLayer(map: MLMap | null, off: boolean): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    if (!map || off) return;
+    // the Canvas 2D stand-in (no WebGL) has no GL context to draw the glass with: the panes keep their own
+    if (!map || off || map instanceof FlatMap) return;
     const g = createMapGlass({ map, onActive: setOn });
     return () => {
       g?.destroy();

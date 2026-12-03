@@ -189,6 +189,11 @@ Python numerical worker and separate Python verification container retained. See
   `cf-speculation-refused: prefetch refused: not eligible`, with `sec-purpose: prefetch` on the request.
   These do not reach the origin and do not mean the app is down. Distinguish this exact response in
   browser checks; do not hide other 5xx responses or change Cloudflare settings to make a test pass.
+- **Thai Weather's map without WebGL** (iOS Lockdown Mode, 2026-12-03): `WeatherMap` falls back to
+  `lib/flatMap.ts`, a Canvas 2D stand-in that takes the same sources, layers and calls (only the expression
+  operators and methods WeatherMap and MapPage use today). A new MapLibre call or style expression in those two
+  files needs a counterpart there; check with headless Chromium `--disable-webgl --disable-3d-apis`. The map glass
+  (WebGL) is skipped on it, so the panes keep Glisse's glass.
 - Pages scroll inside `.app-main` (Thai Weather) / `<main id="app-scroll">` (Drive Music), not the window.
 - iOS 27.2 shows letter tiles for every site in "Add to Home Screen" (github.com too) — an iOS bug. Don't
   rework the icons again.

@@ -11,6 +11,7 @@ import { fmtNum } from '../lib/format';
 import { useT } from '../i18n';
 import { MAP_READY_EVENT } from '@/components/Splash';
 import { pmLut, resample, samplePm } from '../lib/pmField';
+import { FlatMap, FlatMarker, FlatPopup, type FlatMapOptions } from '../lib/flatMap';
 
 /** A second tap within this time is a double tap (zoom), not two selections. */
 const DOUBLE_TAP_MS = 300;
@@ -93,6 +94,12 @@ function gridLineCollection(g: GridDesc, clip: Bounds): GeoJSON.FeatureCollectio
   };
 }
 
+/** A marker or popup for whichever map draws: MapLibre's, or the Canvas 2D stand-in's (same calls). */
+const newMarker = (map: MLMap, o: maplibregl.MarkerOptions) =>
+  (map instanceof FlatMap ? new FlatMarker(o as ConstructorParameters<typeof FlatMarker>[0]) : new maplibregl.Marker(o)) as maplibregl.Marker;
+const newPopup = (map: MLMap, o: maplibregl.PopupOptions) =>
+  (map instanceof FlatMap ? new FlatPopup(o as FlatPopup['options']) : new maplibregl.Popup(o)) as unknown as maplibregl.Popup;
+
 function arrowImage(): ImageData {
   const s = 32;
   const c = document.createElement('canvas');
@@ -127,8 +134,8 @@ export function WeatherMap(props: Props) {
   const cityMarkers = useRef<maplibregl.Marker[]>([]);
   const airMarkers = useRef<maplibregl.Marker[]>([]);
   const [hover, setHover] = useState<{ x: number; y: number; text: string; place: string } | null>(null);
-  // no WebGL (iOS Lockdown Mode turns it off): MapLibre cannot draw at all, so the map says why instead of staying blank
-  const [noGl, setNoGl] = useState(false);
+  // neither MapLibre (WebGL) nor the Canvas 2D stand-in could start: the map says why instead of staying blank
+  const [noMap, setNoMap] = useState(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   // the hover read-out tells the PM2.5 forecast while it has the map
@@ -141,35 +148,32 @@ export function WeatherMap(props: Props) {
   useEffect(() => {
     // the worker module is served from public/ (scripts/copy-maplibre-worker.mjs), same origin
     maplibregl.setWorkerUrl(`/maplibre/${maplibregl.getVersion()}/maplibre-gl-worker.mjs`);
-    const unavailable = () => {
-      setNoGl(true);
-      window.dispatchEvent(new Event(MAP_READY_EVENT)); // nothing to wait for: lift the opening splash now
+    const options = {
+      container: container.current!,
+      style: { version: 8 as const, sources: {}, layers: [{ id: 'bg', type: 'background' as const, paint: { 'background-color': token('--color-map-ocean') } }] },
+      bounds: THAILAND,
+      fitBoundsOptions: { padding: 24 },
+      // phones: the bottom sheet covers the lower ~60 % of the map, so leave room to lift the south above it
+      maxBounds: [
+        [fineBounds.west - 4, fineBounds.south - (window.matchMedia('(max-width: 860px)').matches ? 12 : 3)],
+        [fineBounds.east + 4, fineBounds.north + 3],
+      ] as [[number, number], [number, number]],
+      minZoom: 4,
+      maxZoom: 11,
     };
-    if (!webglAvailable()) {
-      unavailable();
-      return;
-    }
     let map: MLMap;
     try {
-      map = new maplibregl.Map({
-        container: container.current!,
-        style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': token('--color-map-ocean') } }] },
-        bounds: THAILAND,
-        fitBoundsOptions: { padding: 24 },
-        // phones: the bottom sheet covers the lower ~60 % of the map, so leave room to lift the south above it
-        maxBounds: [
-          [fineBounds.west - 4, fineBounds.south - (window.matchMedia('(max-width: 860px)').matches ? 12 : 3)],
-          [fineBounds.east + 4, fineBounds.north + 3],
-        ],
-        minZoom: 4,
-        maxZoom: 11,
-        dragRotate: false,
-        pitchWithRotate: false,
-        attributionControl: false,
-      });
+      if (!webglAvailable()) throw new Error('no WebGL');
+      map = new maplibregl.Map({ ...options, dragRotate: false, pitchWithRotate: false, attributionControl: false });
     } catch {
-      unavailable();
-      return;
+      // no WebGL (iOS Lockdown Mode turns it off): the same map drawn with Canvas 2D, which only lacks the map glass
+      try {
+        map = new FlatMap(options as FlatMapOptions) as unknown as MLMap;
+      } catch {
+        setNoMap(true);
+        window.dispatchEvent(new Event(MAP_READY_EVENT)); // nothing to wait for: lift the opening splash now
+        return;
+      }
     }
     map.touchZoomRotate.disableRotation();
     // iOS Safari: cancel its own pinch gesture over the map, otherwise it may zoom the page instead of the map
@@ -278,7 +282,7 @@ export function WeatherMap(props: Props) {
         const el = document.createElement('div');
         el.className = 'city-label';
         el.textContent = lang === 'th' ? c.th : c.en;
-        cityMarkers.current.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [-3, 0] }).setLngLat([c.lon, c.lat]).addTo(map));
+        cityMarkers.current.push(newMarker(map, { element: el, anchor: 'left', offset: [-3, 0] }).setLngLat([c.lon, c.lat]).addTo(map));
       }
       setReady(true);
     });
@@ -390,7 +394,7 @@ export function WeatherMap(props: Props) {
 
     // the station's details above its dot: on hover (desktop) and pinned by a tap (any device)
     const th = lang === 'th';
-    const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 14, maxWidth: '260px', className: 'aq-popup' });
+    const popup = newPopup(map, { closeButton: true, closeOnClick: true, offset: 14, maxWidth: '260px', className: 'aq-popup' });
     let pinned: string | null = null;
     popup.on('close', () => (pinned = null));
     const add = (parent: HTMLElement, tag: string, cls: string, text?: string) => {
@@ -477,7 +481,7 @@ export function WeatherMap(props: Props) {
         show(s);
         pinned = s.id;
       });
-      airMarkers.current.push(new maplibregl.Marker({ element: el }).setLngLat([s.lon, s.lat]).addTo(map));
+      airMarkers.current.push(newMarker(map, { element: el }).setLngLat([s.lon, s.lat]).addTo(map));
     }
     return () => {
       map.off('zoomend', compact);
@@ -642,17 +646,16 @@ export function WeatherMap(props: Props) {
     if (selected) {
       const el = document.createElement('div');
       el.className = 'pin';
-      markerRef.current = new maplibregl.Marker({ element: el }).setLngLat([selected.lon, selected.lat]).addTo(map);
+      markerRef.current = newMarker(map, { element: el }).setLngLat([selected.lon, selected.lat]).addTo(map);
     }
   }, [selected, ready]);
 
   return (
     <div className={props.className} role="region" aria-label={props.ariaLabel}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      {noGl && (
+      {noMap && (
         <div className="map-unavailable" role="note">
           <p>{t('mapUnavailable')}</p>
-          <p className="map-unavailable-how">{t('mapUnavailableHow')}</p>
         </div>
       )}
       {hover && (
