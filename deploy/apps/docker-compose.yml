@@ -439,9 +439,11 @@ services:
       retries: 5
 
   # SymOS's update feed (repo SymOS, scripts/publish-update.sh): signed manifests and images as static files from
-  # /opt/symos-updates. The same pinned nginx as Dock, as its own user on 8080, read-only, nothing to write.
+  # /opt/symos-updates. The same nginx as Dock (deploy/nginx), as its own user on 8080, read-only, nothing to write.
   symos-updates:
-    image: nginx:1.30.7-alpine3.24-slim@sha256:e00f38ab6677f5a8d861a9d9430f97c491a44f98072aa349915e4abb7e7f432b
+    image: nginx-slim:local
+    build:
+      context: ../nginx
     restart: unless-stopped
     user: "101:101"
     read_only: true

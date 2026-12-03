@@ -6,6 +6,8 @@
 # - Debian's security updates, newer copies of vulnerable npm packages in the API's tree and of certbot's
 #   Python packages, and no npm CLI (unused at runtime): the 2026-10-25 image scan, owner's request.
 #   soupsieve 4.0.0 (2026-11-03; CVE-2026-126190/126191, HIGH): before the 14-day rule (owner, 2026-11-18).
+# - No node-tar: 7.5.22 has 16 HIGH (2026-12-03 scan; most fixed only in 8.x) and only sqlite3's install
+#   script (deps/extract.js) requires it, never the running API.
 # - HTTP/2 off on every host: CVE-2026-123633 and CVE-2026-123007 (2026-11-18) let an unauthenticated client run code
 #   through nginx's HTTP/2 up to 1.31.8, and the image's OpenResty is 1.31.1.1. The listen template never renders
 #   `http2 on`, so a host saved in the admin UI stays off; the live configs were switched the same way on 2026-11-19
@@ -34,7 +36,7 @@ COPY patch-node-modules.mjs /tmp/
 # the API runs `node index.js` (yarn only in development mode); node-gyp only built bcrypt/better-sqlite3
 RUN node /tmp/patch-node-modules.mjs /tmp/pkgs \
  && rm -rf /tmp/pkgs /tmp/patch-node-modules.mjs /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx \
-    /app/node_modules/node-gyp /app/node_modules/.bin/node-gyp \
+    /app/node_modules/node-gyp /app/node_modules/.bin/node-gyp /app/node_modules/tar \
  && /opt/certbot/bin/pip install --no-cache-dir --disable-pip-version-check \
     certifi==2026.10.19 cryptography==50.0.2 pyopenssl==26.4.0 filelock==4.2.1 setuptools==84.1.0 \
     soupsieve==4.0.0 \

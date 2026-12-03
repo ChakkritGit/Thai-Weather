@@ -5,7 +5,7 @@
 # lower layer's binary only on a whiteout, not when a later layer overwrites or symlinks the same path.
 FROM postgres:17.12-alpine3.24@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
 # Bump ALPINE_UPDATES when a scan reports a new Alpine fix, so the cached upgrade layer runs again
-ARG ALPINE_UPDATES=2026-12-01
+ARG ALPINE_UPDATES=2026-12-03
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache \
  && apk add --no-cache su-exec \
  && rm /usr/local/bin/gosu && mkdir -p /usr/local/sbin \
