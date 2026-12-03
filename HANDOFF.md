@@ -109,6 +109,9 @@ Python numerical worker and separate Python verification container retained. See
     before recreating it. Retain `thai-weather_dock-metrics`; no API/verify/web restart is needed.
   - Dock: `deploy/dock/www` is a directory mount (live after `git pull`); its `nginx.conf` is a bind-mounted
     **file** → `docker restart dock` after changing it (validate with a throwaway nginx first).
+  - Dock's and symos-updates' image `nginx-slim:local` (`deploy/nginx`): `cd deploy && docker compose -f
+    docker-compose.yml -f docker-compose.build.yml build dock`, `nginx -t` both configs with it, then `up -d
+    --no-deps dock` and (deploy/apps) `up -d --no-deps symos-updates`.
   - Status Worker: `cd deploy/status-worker && npx -y wrangler@4.144.0 deploy` (wrangler is logged in on the
     owner's Mac). New cron triggers take ~15 min to start firing.
   - Dock chat's model: `cd deploy/dock-ai-worker && bun test && npx -y wrangler@4.144.0 deploy`. A new route or
@@ -655,7 +658,7 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   web and all four app repos (+ `eslint-config-next` 16.4.1, sharp 0.35.5 where it is a direct dependency).
 - Next runtimes (`deploy/apps/next.Dockerfile`, `frontend/Dockerfile`): `oven/bun:1.4.2-alpine` pinned by digest and
   `apk upgrade` at build (Alpine stable takes only security/bug fixes: OpenSSL 3.5.8, zlib, musl).
-- Dock `nginx:1.30.7-alpine3.24-slim` (since 2026-11-19, see "nginx HTTP/2 RCE"); Portainer current `lts` digest (2.45.3).
+- Dock `nginx-slim:local` (deploy/nginx, 1.30.8 since 2026-12-03; 1.30.7 from 2026-11-19, see "nginx HTTP/2 RCE"); Portainer current `lts` digest (2.45.3).
 - Postgres: `deploy/apps/db/Dockerfile` replaces the entrypoint's gosu (Go 1.24.6, ~60 stdlib CVEs) with Alpine's
   su-exec; same postgres 17.11 data, no migration. The old binary is deleted and the wrapper lives in
   `/usr/local/sbin`: Trivy kept reporting it when a later layer only overwrote or symlinked the same path.
@@ -733,6 +736,23 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   `--only-upgrade`), rebooted into 6.8.0-151 at 22:46; all 31 containers back healthy, sites 200 within ~30 s of
   boot, reboot-required gone, needrestart clean. Scripts run on the VPS as `systemd-run` units: a `nohup ... &`
   started over SSH died with the session.
+- 2026-12-03 (owner: "วันนี้มีแพทช์อะไรอัปเดทไหม", then "แก้เลย"): the nightly scan had OpenSSL 3.5.10
+  (CVE-2026-107494) and BusyBox r21/r32 (CVE-2026-140044) in every Alpine image, and node-tar 7.5.22 (16 HIGH) in
+  NPM. The five Next apps and the weather web had them already from that day's Next 16.5.0 rebuild. a716cbc:
+  backup pins OpenSSL 3.5.10-r0 and BusyBox/ssl_client 1.37.0-r21; db and TURN `ALPINE_UPDATES` 2026-12-03; NPM
+  drops /app/node_modules/tar (only sqlite3's install script requires it). Dock and symos-updates now run
+  **`nginx-slim:local`** (`deploy/nginx`: upstream 1.30.8 slim plus Alpine's fixes; built by
+  docker-compose.build.yml `dock` and by the apps stack's `symos-updates`, same tag): upstream's 1.30.8 rebuild
+  still shipped OpenSSL 3.5.9. Pitfall (82a20e2/1d65706): a plain `apk upgrade` there replaces nginx.org's
+  `nginx-1.30.8-r1` with Alpine's package of the same version (nginx.conf without conf.d), and Dock crash-looped
+  for ~6 min until it was put back on 1.30.7; the Dockerfile now upgrades everything except nginx and checks the
+  conf.d include. npm audit: Portfolio 71ba2a0 (effect overridden to 3.22.4 under @prisma/config 7.10.1, which
+  pins 3.20.0; drop the override once Prisma moves), Spent 146771a, Whiteboard 0043149, Drive Music 1c64dd0; all
+  six apps now audit clean (production deps). Rolled out with a candidate NPM on copied volumes first (13 hosts
+  and the admin API matched), apps-db-backup and a symos-accounts-db dump (`/root/symos-accounts-db-20261203.sql`)
+  before db; Trivy on the five rebuilt images: 0 fixable CRITICAL/HIGH. Host: nothing to upgrade, no reboot.
+  Portainer: still the same 7 HIGH, stays on 2.45.3. Same day: all six apps on Next.js 16.5.0 (owner asked;
+  released 2026-12-02, so before the 14-day rule) with sharp 0.35.6.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
