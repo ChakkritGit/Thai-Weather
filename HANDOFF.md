@@ -751,6 +751,8 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   six apps now audit clean (production deps). Rolled out with a candidate NPM on copied volumes first (13 hosts
   and the admin API matched), apps-db-backup and a symos-accounts-db dump (`/root/symos-accounts-db-20261203.sql`)
   before db; Trivy on the five rebuilt images: 0 fixable CRITICAL/HIGH. Host: nothing to upgrade, no reboot.
+  The 11 native services still ran the 11-19 apps-rust image ("image เดิมถูกลบไปแล้ว" in the scan, so never
+  scanned): moved to the 12-01 build (0 fixable), health and weather-web-api by rollout.sh, the rest one by one.
   Portainer: still the same 7 HIGH, stays on 2.45.3. Same day: all six apps on Next.js 16.5.0 (owner asked;
   released 2026-12-02, so before the 14-day rule) with sharp 0.35.6.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
