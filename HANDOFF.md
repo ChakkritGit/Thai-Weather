@@ -500,6 +500,12 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   Dockerfile's sed), then in the container `sed -i 's/http2 off;/http2 on;/'` the files in that list, `nginx -t`,
   `nginx -s reload`.
 - **Dock** moved from nginx 1.30.6 to 1.30.7 (it never had HTTP/2, so the two RCEs did not reach it).
+- **Undone 2026-12-03** (owner: "ทำ Nginx Proxy Manager"; 987a857): NPM on jc21 **2.17.1** (2026-11-19), whose
+  OpenResty 1.31.8.1 carries backports of both CVE fixes (NginxProxyManager/docker-nginx-full 38654e07). The
+  template sed is gone and the ten listed hosts are `http2 on` again (curl over 127.0.0.1: h2 on all ten, same
+  status codes as before). 2.17.1 runs Node 26.13.1 and migrates NPM's database (`user_permission_meta`), so the
+  2.16.0 image is not a drop-in rollback: restore `/root/npm-volumes-20261203.tgz` (both volumes, 0600) and
+  rebuild a716cbc's `deploy/npm`. The candidate on copied volumes matched all 13 hosts and the admin API first.
 - The origin lock (`deploy/hardening/cf-origin-lock.sh`) is IPv4 only, while docker-proxy also listens on `[::]:80`
   and `[::]:443`. Harmless without a global IPv6 address; if the VPS ever gets one, add the same rules to ip6tables.
 
