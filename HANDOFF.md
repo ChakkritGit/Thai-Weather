@@ -218,8 +218,11 @@ integration cases and is not a complete backend check. Test sockets need local s
 ## 7. What is left
 
 ### Waiting for data (nothing to do until then)
-- Temperature MLP switches itself on after 90 days + 20,000 pairs (≈ mid-January 2027); rain MLP after
-  2,000 station rain hours + 30 days (the dry season slows this). Progress: thai-weather…/verification.
+- Temperature MLP switches itself on after 90 days + 20,000 pairs (≈ mid-January 2027; 53 days, 90k pairs
+  on 2026-12-05). Progress: thai-weather…/verification.
+- Rain MLP is ON since the 2026-12-03 16Z fit (52 days, 13,992 rain hours). 2026-12-05 fit, last 14 days:
+  Brier raw 0.0578, logistic 0.0544, MLP 0.0520 (4.3 % better than logistic; the gate is 2 %). It turns
+  itself off again on any daily fit that misses the gate.
 - ~2026-10-23: recheck rain-occurrence frequency bias (was 4.7–5×) after the probability-matched-mean change
   (report section 6) and the chance-of-rain calibration (section 8).
 - 2026-11-13: learned temperature bias rechecked. Hold-out stations ran ~0.8 °C cold because the per-station
