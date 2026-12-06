@@ -234,6 +234,9 @@ def run_loop(conn, args: argparse.Namespace) -> None:
         for name, step in steps:
             try:
                 step()
+            except httpx.TransportError as exc:
+                # the API restarting or an upstream away: the next round retries, one line is enough
+                log.warning("%s failed; continuing: %s: %s", name, exc.__class__.__name__, exc)
             except Exception:
                 log.exception("%s failed; continuing", name)
         time.sleep(interval)

@@ -30,6 +30,16 @@ from .radar import RadarSource
 
 log = logging.getLogger(__name__)
 
+
+def _poll_failed(what: str, exc: Exception) -> None:
+    """Logs a failed poll. A network fault (timeout, refused, reset) is the upstream being away for a while and the
+    next poll retries, so it gets one line; anything else may be a bug and keeps its traceback."""
+    if isinstance(exc, httpx.TransportError):
+        log.warning("%s poll failed: %s: %s", what, exc.__class__.__name__, exc)
+    else:
+        log.exception("%s poll failed", what)
+
+
 LEADS = (0, 10, 20, 30, 40, 50, 60)  # minutes ahead, available as map layers
 RADAR_ENCODING = Encoding("linear", -10.0, 75.0)  # dBZ -> uint8; code 0 = no echo
 STALE_AFTER_MIN = 30
@@ -196,14 +206,14 @@ class NowcastService:
                     if self.poll_radar():
                         self._notify("radar")
                 except Exception as exc:
-                    log.exception("radar poll failed")
+                    _poll_failed("radar", exc)
                     error = f"{exc.__class__.__name__}: {exc}"
             if self.cyclones_enabled and cyclones_due:
                 try:
                     self.poll_cyclones()
                     self._notify("cyclones")
                 except Exception as exc:
-                    log.exception("cyclone poll failed")
+                    _poll_failed("cyclone", exc)
                     self._update_status(cyclones_error=f"{exc.__class__.__name__}: {exc}")
             self._update_status(state="error" if error else "idle", last_error=error)
         finally:
