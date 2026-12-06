@@ -425,7 +425,6 @@ function topBar(title, { back, onRefresh, extra } = {}) {
 function shell(...children) {
   app.replaceChildren(h('main', { class: 'shell' }, ...children));
 }
-const skeleton = (n = 4) => Array.from({ length: n }, () => h('div', { class: 'skeleton' }));
 
 // ---- skeletons shaped like each page: a bar per line of text, inside the same rows, tiles and cards,
 // so the page does not jump when the data arrives. Everything with .skel goes on the first render.
@@ -1474,7 +1473,7 @@ function secImages(s, d, events) {
       i.vulns.filter((v) => v.fixed && SEV_LEVEL[v.severity]).slice(0, 12).map((v) => h('div', { class: 'row wrap' }, secDot(SEV_LEVEL[v.severity]),
         h('div', { class: 'row-main' },
           h('span', { class: 'row-title' }, `${v.pkg} `, h('span', { class: 'muted' }, v.id)),
-          h('span', { class: 'row-sub' }, `${v.installed} → ${v.fixed}${v.title ? ` · ${v.title}` : ''}`)))), tx('ไม่มี')));
+          h('span', { class: 'row-sub' }, `${SEV_TEXT[v.severity]} · ${v.installed} → ${v.fixed}${v.title ? ` · ${v.title}` : ''}`)))), tx('ไม่มี')));
   return [
     h('div', { class: 'tiles' },
       tile(tx('แก้ได้ ระดับวิกฤต'), fmtNum(t.c), tx('มีเวอร์ชันที่แก้แล้ว')),

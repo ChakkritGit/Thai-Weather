@@ -275,7 +275,6 @@ html[lang='ja'] .tab-label { font-size: 10.5px; letter-spacing: -0.03em; }
 .error { color: var(--bad); font-size: 13px; min-height: 18px; margin: 0; }
 
 .empty { padding: 28px 14px; text-align: center; color: var(--muted); }
-.skeleton { height: 64px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); margin-bottom: 8px; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--nav-bottom) + 80px); transform: translateX(-50%);

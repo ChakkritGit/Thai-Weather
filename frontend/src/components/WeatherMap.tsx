@@ -79,11 +79,26 @@ function parseColor(c: string): [number, number, number, number] {
 }
 
 let staticPromise: Promise<{ hillshade: GridData; thai: GridData }> | null = null;
+/**
+ * The shaded relief and the Thailand mask, fetched once for the page. A failure is never kept: a cached rejection
+ * left the weather colours, relief and PM2.5 blank until a reload. The relief and PM2.5 effects ask only once, so a
+ * blip is retried here (1, 2, 4 s), and a caller after a final failure starts over.
+ */
 const loadStatic = () =>
-  (staticPromise ??= Promise.all([api.staticLayer('hillshade'), api.staticLayer('thai')]).then(([hillshade, thai]) => ({
-    hillshade,
-    thai,
-  })));
+  (staticPromise ??= (async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const [hillshade, thai] = await Promise.all([api.staticLayer('hillshade'), api.staticLayer('thai')]);
+        return { hillshade, thai };
+      } catch (err) {
+        if (attempt === 3) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+      }
+    }
+  })().catch((err: unknown) => {
+    staticPromise = null;
+    throw err;
+  }));
 
 const FINE_GRID_INK = 'rgb(12,16,22)';
 
@@ -371,7 +386,7 @@ export function WeatherMap(props: Props) {
       c.height = rasterRef.current.height;
       renderGrid(c.getContext('2d')!, rasterRef.current, hillshade.codes, run.fine_grid, hLut, { edgeFadeDeg: 0.8, edgeBounds: fineBounds });
       (map.getSource('hillshade') as ImageSource).updateImage({ url: c.toDataURL(), coordinates: imageCoordinates(fineBounds) });
-    });
+    }).catch(() => undefined); // already retried in loadStatic: the map goes on without relief
     return () => {
       cancelled = true;
     };
@@ -596,7 +611,7 @@ export function WeatherMap(props: Props) {
       (map.getSource('pm25') as ImageSource).updateImage({ url: c.toDataURL(), coordinates: imageCoordinates(fineBounds) });
       map.setLayoutProperty('pm25', 'visibility', 'visible');
       map.setPaintProperty('weather', 'raster-opacity', 0);
-    });
+    }).catch(() => undefined); // the next PM2.5 refresh tries again
     return () => {
       cancelled = true;
     };
@@ -631,7 +646,7 @@ export function WeatherMap(props: Props) {
         }
         src.setData({ type: 'FeatureCollection', features });
       },
-    );
+    ).catch(() => undefined); // the arrows stay as they were, like the colours when a layer fails
     return () => {
       cancelled = true;
     };
