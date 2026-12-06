@@ -752,7 +752,8 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   started over SSH died with the session.
 - 2026-12-06 (owner: "ช่วยเช็คและอัปเดตให้ที" over Dock's ports page): host `apt-get --with-new-pkgs upgrade`
   with phased updates included: nftables/libnftables1 1.0.9-1ubuntu0.2, qemu-guest-agent 1:8.2.2+ds-0ubuntu1.20,
-  kernel 6.8.0-155 (installed; a reboot is needed to run it). Dock: port 3478 is named (TURN for CalorieFlow
+  kernel 6.8.0-155; rebooted into it at 03:14 UTC (owner approved; run 20261206T0100Z 1.8 h old, refresher idle):
+  31/31 containers back, sites 200 within ~1 min, same run after (nothing fetched), autoremove dropped 6.8.0-149. Dock: port 3478 is named (TURN for CalorieFlow
   calls) and the containers whose extra rights are meant (`INTENDED` in `www/app.js`: portainer, dock, apps-backup,
   apps-turn) show as intended; any other right still shows as a warning.
 - 2026-12-03 (owner: "วันนี้มีแพทช์อะไรอัปเดทไหม", then "แก้เลย"): the nightly scan had OpenSSL 3.5.10
