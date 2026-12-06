@@ -750,6 +750,11 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   `--only-upgrade`), rebooted into 6.8.0-151 at 22:46; all 31 containers back healthy, sites 200 within ~30 s of
   boot, reboot-required gone, needrestart clean. Scripts run on the VPS as `systemd-run` units: a `nohup ... &`
   started over SSH died with the session.
+- 2026-12-06 (owner: "ช่วยเช็คและอัปเดตให้ที" over Dock's ports page): host `apt-get --with-new-pkgs upgrade`
+  with phased updates included: nftables/libnftables1 1.0.9-1ubuntu0.2, qemu-guest-agent 1:8.2.2+ds-0ubuntu1.20,
+  kernel 6.8.0-155 (installed; a reboot is needed to run it). Dock: port 3478 is named (TURN for CalorieFlow
+  calls) and the containers whose extra rights are meant (`INTENDED` in `www/app.js`: portainer, dock, apps-backup,
+  apps-turn) show as intended; any other right still shows as a warning.
 - 2026-12-03 (owner: "วันนี้มีแพทช์อะไรอัปเดทไหม", then "แก้เลย"): the nightly scan had OpenSSL 3.5.10
   (CVE-2026-107494) and BusyBox r21/r32 (CVE-2026-140044) in every Alpine image, and node-tar 7.5.22 (16 HIGH) in
   NPM. The five Next apps and the weather web had them already from that day's Next 16.5.0 rebuild. a716cbc:

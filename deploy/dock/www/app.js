@@ -1240,7 +1240,18 @@ const PROBES = [
   ['admin', tx('แผงควบคุมทั่วไป')],
   ['traversal', tx('เจาะพาธ (../)')],
 ];
-const PORT_NAMES = { 22: 'SSH', 80: 'HTTP', 443: 'HTTPS' };
+// 3478: coturn, STUN/TURN for CalorieFlow calls (deploy/apps/turn/setup.sh opens it in ufw)
+const PORT_NAMES = { 22: 'SSH', 80: 'HTTP', 443: 'HTTPS', 3478: 'TURN (CalorieFlow calls)' };
+/** Extra rights each container is meant to have (deploy/apps/docker-compose.yml): only these show as intended. */
+const INTENDED = {
+  portainer: ['docker-socket'],
+  // nginx after cap_drop ALL: its master binds the port and hands the workers to an unprivileged user
+  dock: ['cap-add:CAP_CHOWN', 'cap-add:CAP_NET_BIND_SERVICE', 'cap-add:CAP_SETGID', 'cap-add:CAP_SETUID'],
+  // the nightly backup reads every app's volume, whatever owner the files have
+  'apps-backup': ['cap-add:CAP_DAC_READ_SEARCH'],
+  // coturn relays on a UDP port range, which needs the host's network rather than a published port per relay
+  'apps-turn': ['cap-add:CAP_NET_BIND_SERVICE', 'host-network'],
+};
 const RISKY = {
   'docker-socket': tx('ควบคุม Docker ได้ทั้งหมด (docker.sock)'),
   privileged: tx('สิทธิ์เต็มเครื่อง (privileged)'),
@@ -1435,7 +1446,7 @@ function secCategory(s, cat, chartIn) {
           h('div', { class: 'row-main' }, h('span', { class: 'row-title' }, `TCP ${n}`), h('span', { class: 'row-sub' }, PORT_NAMES[n] ?? tx('ไม่ได้ตั้งค่าไว้ในเอกสาร'))));
       }), tx('อ่านพอร์ตไม่ได้')),
       listCard(tx('คอนเทนเนอร์ที่มีสิทธิ์พิเศษ'), tx('สิทธิ์ที่เพิ่มขึ้นหรือคอนเทนเนอร์ใหม่ที่มีสิทธิ์จะแจ้งเตือน'), d.risky.map((c) => {
-        const intended = PROTECTED.has(c.name) && c.flags.every((f) => f === 'docker-socket');
+        const intended = c.flags.every((f) => INTENDED[c.name]?.includes(f));
         return h('div', { class: 'row wrap' }, secDot(intended ? 'info' : 'warn'),
           h('div', { class: 'row-main' }, h('span', { class: 'row-title' }, c.name, intended ? h('span', { class: 'muted' }, tx(' · ตั้งใจไว้')) : null), h('span', { class: 'row-sub' }, c.flags.map(riskyText).join(' · '))));
       }), tx('ไม่มี')),
