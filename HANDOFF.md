@@ -209,11 +209,24 @@ Python numerical worker and separate Python verification container retained. See
 | Spent-Cost | `npx tsc --noEmit && npx vitest run && npm run build`; reminders: `cd reminders && bun test server.test.ts` |
 | Drive-Music-Web | `npx tsc --noEmit && npx vitest run && npm run build` |
 | WebProfile | `npm run build` (`tsc` reports a missing type for `@/assets/ai/land.png` until a build has run — pre-existing) |
+| Whiteboard | `npm run typecheck && npm run lint && npm run check && npx next build`; rooms end to end: `node scripts/server.mjs` (ws://localhost:1234, the build's default) + `next start` |
 
 Browser checks run against production with Playwright (Chromium/WebKit, iPhone 13 emulation). Lighthouse:
 `npx -y lighthouse@13.5.0 <url> --output=json` with Playwright's Chromium as `CHROME_PATH`.
 Build the Rust binary before backend tests: omitting `THWX_RUST_TEST_BIN` skips the real HTTP
 integration cases and is not a complete backend check. Test sockets need local socket permissions.
+
+Without a local toolchain (2026-12-06: Homebrew removed python3.14, so `backend/.venv` no longer starts; there is
+no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 docker run --rm --cpus 2`:
+- backend: `pip install --target <tmp>` pytest 9.1.1, pluggy 1.6.0, iniconfig 2.3.1, packaging 26.3, fastapi
+  0.143.0, starlette 1.8.0 inside `thai-weather-api:local`, then run that image `--network none --user 0
+  -e HOME=/tmp -e PYTHONPATH=/deps -e THWX_RUST_TEST_BIN=/usr/local/bin/thwx-api` with the deps and
+  `/opt/thai-weather/backend` mounted read-only: `cp -r /src/. /tmp/work && cd /tmp/work && python -m pytest -q
+  -p no:cacheprovider` (345 pass).
+- rust-services: `git archive HEAD deploy/apps/rust-services` into a temp dir, mount it in the Dockerfile's pinned
+  `rust:1.90.0-bookworm@sha256:3914…` with `CARGO_HOME` inside the mount; the image has no rustfmt/clippy, so
+  `rustup component add rustfmt clippy` first (the image itself stays unchanged). It has python3 for the
+  contract tests.
 
 ## 7. What is left
 
@@ -305,6 +318,39 @@ Performance moves ±10 between runs. The map page renders on the server now; onl
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### Audit of the six apps (2026-12-06, Claude)
+
+Owner: "ช่วยตรวจโครงสร้างปรับ optimizer โค้ดหาบั๊กฟังก์ชันที่ทำงานผิดปกติ" for Portfolio, CalorieFlow, Spent Cost,
+Whiteboard, Thai Weather and Dock. Every repo's type check, lint and tests, plus a type-aware bug lint
+(no-floating-promises, no-misused-promises, switch-exhaustiveness and others; a temporary config, not committed),
+production logs and container health. Fixed:
+- Portfolio 9220acb crayon pattern; fd5ed56 hero patterns draw in a Web Worker (OffscreenCanvas), so the random
+  opening run no longer stutters (frames over 50 ms in the run: 12-14 to 0).
+- CalorieFlow Native fcd97a4: expo-file-system 58 made `File.write` and `copy` asynchronous; the share image was
+  read before it was written, and the outbox's kept upload now uses `copySync`. Needs a native rebuild.
+- Spent Cost 2730720: `saveEntry` took any `plan_id` (the row policy checks only `user_id`, the foreign key ignores
+  it), so an entry could take another user's (plan_id, due_date) slot; the plan must be visible to the user.
+  acdd3a4: the reminder section no longer stays on "checking" when the push API rejects.
+- Whiteboard 40a9963, b86ace2: live room items go through the same check as an imported file (`lib/item-check.ts`:
+  `drawable` defaults what it can and leaves out what cannot be drawn); one malformed item could break a room for
+  everyone. Template connectors (no stored ends) made an exported board fail its own import. `nextZ`/`sendToBack`
+  skip a z that is not a number. Tested against the local room server with a seeded bad room.
+- Thai Weather 4e526c6: `loadStatic` cached a rejected promise, so one failed static fetch left the map without
+  colours, relief and PM2.5 until a reload (reproduced on production by aborting requests); now retried and
+  forgotten. 4ba8026: a network fault in the radar/cyclone polls or a verify step is one warning line, not a
+  traceback (about 60 a week).
+- Dock 4ba8026: `<link id="glisse-styles">` stops Glisse injecting a `<style>` the CSP blocks (a console error on
+  every load). 4e526c6: vulnerability rows show the severity as text (`SEV_TEXT` was never used); dead `skeleton`.
+
+Checked clean: CalorieFlow Web (100 tests; every API handler checks ownership or membership; the chat listener
+reconnects), dock-metrics (fmt, clippy, 38 unit and 5 contract tests, memory regression peak ~86 MiB), weather
+backend 345, frontend 106, Spent Cost 213 + reminders 3, WebProfile 47 + worker 44, 31 containers healthy.
+Left as they are: Spent Cost `touched()` throws PostgREST's error object (`run()` shows the generic message, by
+design); `parseLogs`' `\x1b` regex (strips ANSI colours). apps-autodeploy's two failures were
+outside it: 2026-12-01 22:45 SIGTERM from the host reboot, 12-02 19:11 GitHub closing the SSH fetch (the next
+run caught up). The ASCII hero pattern still draws on the main
+thread (~200 ms on its final paint at 4x CPU throttling).
 
 ### SymOS accounts (2026-11-25, Claude)
 
