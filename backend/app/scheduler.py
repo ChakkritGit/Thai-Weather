@@ -7,6 +7,7 @@ import threading
 from datetime import UTC, datetime, timedelta
 
 from .config import Settings
+from .core import memory
 from .core.static import load_static
 from .downscale import calibration, rainmlp, tempbias, tempmlp
 from .downscale.observations import Observation
@@ -97,6 +98,7 @@ class Refresher:
             return None
         finally:
             self._lock.release()
+            memory.release()
 
     def first_wait_s(self, now: datetime | None = None) -> float:
         """Seconds until the first run: none when the latest run is due, otherwise when it falls due.

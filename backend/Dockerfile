@@ -24,6 +24,9 @@ WORKDIR /srv/backend
 COPY requirements-runtime.txt ./
 RUN pip install --no-cache-dir --disable-pip-version-check pip==26.2.1 \
  && pip install --no-cache-dir -r requirements-runtime.txt
+# glibc kept freed numpy buffers in per-thread heaps (2026-12-07: 11 arenas, 77 MiB, in the worker): a fixed mmap
+# threshold hands every buffer over 128 KiB back on free, and two arenas are enough under the GIL
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072
 COPY --from=rust-build /build/target/release/thwx-api /usr/local/bin/thwx-api
 COPY app ./app
 COPY verify ./verify

@@ -21,6 +21,8 @@ from pathlib import Path
 
 import httpx
 
+from app.core import memory
+
 from . import calibrate as calibrate_mod
 from . import collect as collect_mod
 from . import db, holdout, observe, score, stations
@@ -239,6 +241,8 @@ def run_loop(conn, args: argparse.Namespace) -> None:
                 log.warning("%s failed; continuing: %s: %s", name, exc.__class__.__name__, exc)
             except Exception:
                 log.exception("%s failed; continuing", name)
+        # the fits and scores free large arrays; without this the loop would hold their peak while it sleeps
+        memory.release()
         time.sleep(interval)
 
 
