@@ -414,9 +414,19 @@ Owner: "thaiweather ทำหน้าแรกมาคั้นไว้เห
   | apps-chat | 79.7 | 1.3-1.6 | e03e575: the daily digest fetches the 7-day metrics (4.7 MB of JSON) only while a day lacks one, not every 5 min, and skips the per-container series while parsing |
   | dock-metrics | 118.6 | 68.0 right after the swap (16:01) | 375e388: one shared copy of each series name, bucket trees rebuilt full; on a copy of the live history 66.4 to 26.1 MiB after load, identical `/metrics` |
 
-  The first forecast run under the new allocator settings is the 13Z one; check the API's memory and the run's
-  duration after it. Bun `--smol` on the web runtimes gave nothing and was left out. Possible later work: OG image
-  rendering (about 64 MiB in each Next web container) and NPM.
+  First forecast run under the new allocator settings:
+  - Run `20261207T1400Z-open-meteo`, the run after the 13Z data (run ids name the first forecast hour).
+  - It finished normally at 14:11:09 UTC: the Open-Meteo fetches ended at 14:09:10, then the pipeline took 118.7 s.
+  - The API container peaked at 645 MiB during the run.
+  - Twelve minutes later it held 330 MiB in `docker stats` (397 in the cgroup, cache included) and 118 MiB of swap:
+    - the Python engine worker: 281 MiB RSS, plus 15 swapped out;
+    - the Rust server: 6 MiB RSS, plus 57 swapped out.
+  - Verify peaked at 637 MiB and settled at 124.
+  - So after a run the API sits above the 224.7 MiB from before the change. The next run (about 20:10 UTC) will
+    show whether that is the current run's data, which stays, or growth.
+
+  Bun `--smol` on the web runtimes gave nothing and was left out. Possible later work: OG image rendering (about
+  64 MiB in each Next web container) and NPM.
 - Incident, my own: a throwaway run of the API image without `--no-healthcheck` (11:50) outlived its health check's
   start period and turned unhealthy. The status Worker counts any unhealthy container as the server being down, so
   the owner got a Dock message and a push until it was gone (12:05). The test recipe in §6 now passes
