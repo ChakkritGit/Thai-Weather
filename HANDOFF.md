@@ -194,6 +194,10 @@ Python numerical worker and separate Python verification container retained. See
   operators and methods WeatherMap and MapPage use today). A new MapLibre call or style expression in those two
   files needs a counterpart there; check with headless Chromium `--disable-webgl --disable-3d-apis`. The map glass
   (WebGL) is skipped on it, so the panes keep Glisse's glass.
+- **Blur in Lockdown Mode** (2026-12-07): only `-webkit-backdrop-filter`, and only with literal values (a `var()`
+  anywhere in it computes to `none`). Every app restates its blurs behind `<html data-literal-blur>` (Dock: an
+  `@supports` block that stays last in style.css); a new glass surface, `--lg-blur` value or `backdrop-blur-*` class
+  needs its literal there too. See §9 "Lockdown Mode glass".
 - Pages scroll inside `.app-main` (Thai Weather) / `<main id="app-scroll">` (Drive Music), not the window.
 - **No `docker volume prune` on the VPS.** `dock-scan-cache` (Trivy's database, about 1.9 GB) belongs to the
   nightly image scan, whose container is removed after each run: between runs Docker lists the volume as unused
@@ -221,7 +225,9 @@ Build the Rust binary before backend tests: omitting `THWX_RUST_TEST_BIN` skips 
 integration cases and is not a complete backend check. Test sockets need local socket permissions.
 
 Without a local toolchain (2026-12-06: Homebrew removed python3.14, so `backend/.venv` no longer starts; there is
-no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 docker run --rm --cpus 2`:
+no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 docker run --rm --cpus 2
+--no-healthcheck` (without it a run longer than ~2 min turns "unhealthy", and the status Worker reports any unhealthy
+container as the server down: a Dock alert and a push, 2026-12-07):
 - backend: `pip install --target <tmp>` pytest 9.1.1, pluggy 1.6.0, iniconfig 2.3.1, packaging 26.3, fastapi
   0.143.0, starlette 1.8.0 inside `thai-weather-api:local`, then run that image `--network none --user 0
   -e HOME=/tmp -e PYTHONPATH=/deps -e THWX_RUST_TEST_BIN=/usr/local/bin/thwx-api` with the deps and
@@ -267,6 +273,8 @@ no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
+- After 2026-12-10, once Dock's charts and the security page look right: delete `/root/dock-metrics-bak-20261207`
+  (history and security state saved at the 375e388 swap) and the image `dock-metrics:rollback-20261207`.
 
 ### Watch after deploys of 2026-10-17 → 18
 - **Rust API (2026-10-18):** the first ordinary forecast after cutover completed successfully at
@@ -311,7 +319,8 @@ no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 
 
 | Site | Perf | A11y | Best practices | SEO | Agentic |
 |---|---|---|---|---|---|
-| thai-weather (map) | 76–82 (see below) | 100 | 100 | 100 | 100 |
+| thai-weather /map | 81–86 | 100 | 100 | 100 | 100 |
+| thai-weather / (home) | 89–90 | 100 | 96–100 | 100 | 100 |
 | chakkritton.com /en | 85–92 (hero picture chosen in the browser) | 100 | 100 | 100 | 100 |
 | calorieflow / | 89–92 | 100 | 100 | 92 (canonical, by design) | 100 |
 | expenses /login | 97–98 | 100 | 100 | 100 | 100 |
@@ -320,15 +329,71 @@ no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 
 | drive-music (2026-10-16) | ~70–87 | 100 | 100 | 100 | 100 |
 | status (2026-10-16) | ~97 | 100 | 100 | 100 | 100 |
 
-Thai Weather was 85–95 in October. Its largest paint is now the tab bar's glass rim: Glisse draws the rim in the
-browser and sets it as a `background-image` data URL, so Lighthouse's simulation waits for all the page's script
-(5–6 s simulated, 0.3–0.5 s observed). Glass work is paused by the owner; left as it is.
+Thai Weather's map was 76–82 while Glisse's rim, a `background-image` data URL drawn once the page is idle, was its
+largest paint (5–6 s simulated). The rim is a `border-image` now (base.css), which is no LCP candidate: the largest
+paint is the legend's text (0.33–0.52 s observed, 3.7–4.0 s simulated).
 
 Performance moves ±10 between runs. The map page renders on the server now; only `WeatherMap`
 (MapLibre) is `dynamic(..., { ssr: false })` inside `views/MapPage.tsx` — keep it that way, and keep
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### Lockdown Mode glass (2026-12-07, Claude)
+
+Owner: "ตอนเปิด lockdown mode ใน iphone แล้วทำให้พื้นหลังของ Glisse มันโปร่งใส ทุกระบบที่ใช้ Glisse". Measured in WebKit
+(a WKWebView with `defaultWebpagePreferences.isLockdownModeEnabled = true`, which macOS honours per view): Lockdown
+Mode drops the unprefixed `backdrop-filter`, keeps `-webkit-backdrop-filter` for literal values only, and computes it
+to `none` as soon as the value holds a `var()`. Glisse's `.lg-glass` (`blur(var(--lg-blur, 3px)) ...`) and Tailwind's
+`backdrop-blur-*` utilities both do, so every pane was a bare tint (19 of 19 on the map). WebGL and WebAssembly are off
+there too; the map's Canvas 2D stand-in (WeatherMap.tsx) draws.
+
+Fix, everywhere: restate each blur as a number in a lone `-webkit-backdrop-filter`, only where Lockdown applies.
+Lightning CSS (Turbopack, Tailwind v4) rules out the obvious ways: it folds a `-webkit-` value written next to an
+unprefixed one into the unprefixed value (or drops the unprefixed one), and rewrites `@supports (backdrop-filter: ...)`
+to accept the `-webkit-` form too. A lone `-webkit-` rule survives. So:
+- Thai Weather 97856ae, Portfolio c59c9fb, CalorieFlow 412cd49, Drive Music cdbe17a: an inline script before paint
+  (nonce'd in CalorieFlow, `nonceFrom` in lib/csp.ts, and Drive Music) sets `<html data-literal-blur>` when
+  `backdrop-filter` is unsupported and `-webkit-backdrop-filter` is; the CSS restates every blur as
+  `:root[data-literal-blur] <selector> { -webkit-backdrop-filter: <number> }`, Glisse's no-backdrop states (tab lens,
+  `[data-copy]`) last. Safari before 18 matches too and draws the same blurs.
+- Dock 97856ae: its CSS is served as written, so an `@supports (-webkit-...) and (not (backdrop-filter...))` block that
+  must stay last in style.css (no inline script under its CSP).
+- A new glass surface, `--lg-blur` value or `backdrop-blur-*` class needs its literal there too.
+- Checked by diffing every element's computed backdrop filter, normal against Lockdown, in that WKWebView, at 390 and
+  1280 px: Thai Weather /, /map, /provinces and a province, the Portfolio's pages and its search dialog's `::backdrop`,
+  and pages built from CalorieFlow's, Drive Music's and Dock's real CSS with their glass shapes (their app screens need
+  a sign-in). All equal. Live after the rollouts: Thai Weather /, /map, /provinces; Portfolio /en, /en/projects,
+  /en/about; Drive Music /; CalorieFlow's script runs under its nonce policy (its sign-in page has no blur); Dock
+  serves the new style.css.
+
+### Thai Weather home page, map LCP and a memory pass (2026-12-07, Claude)
+
+Owner: "thaiweather ทำหน้าแรกมาคั้นไว้เหมือนระบบอื่น ๆได้ไหมแล้วค่อยกดเข้าไปแผนที่ ... ถ้า optimize ได้ทุกระบบอยากทำและ
+อยากเน้นเรื่องหน่วยความจำ".
+- d7283e2: `/` is a server-rendered home page (the day in six cities, one per region, linking to their province
+  pages; what the site does; why 2 km matters); the map moved to `/map`. Shared points and push alerts from before
+  (`/?lat=...&lon=...`, which the backend still sends) get a 308 to `/map` with their query, the manifest starts at
+  `/map`, and an app installed while the map was at `/` goes on to `/map` (standalone display mode). The home page
+  loads none of the map's code: 11 scripts and a 10 MB JS heap against the map's 19 and 30 MB.
+- 750685c: the map's largest paint was Glisse's rim, a `background-image` data URL set once the page is idle. As a
+  `border-image` it is no LCP candidate: map 81-86 (was 76-82), home 89-90 (§8).
+- Memory, `docker stats` in MiB:
+
+  | Service | Before | After | What changed |
+  |---|---|---|---|
+  | thai-weather-api (Rust + the Python engine worker) | 224.7 + swap | 153.9 at the 15:27 restart, 158-172 in the next 40 min | d58e914: the 88k places as numpy arrays (108 to about 27 MB live, a search 144 to 61 ms, identical JSON for 5,985 queries); `MALLOC_ARENA_MAX=2`, `MALLOC_MMAP_THRESHOLD_=131072`; `malloc_trim` after each run |
+  | thai-weather-verify | 206 | 108.1 at restart, 95-97 in the next 40 min | the same image settings; `malloc_trim` after each round |
+  | apps-chat | 79.7 | 1.3-1.6 | e03e575: the daily digest fetches the 7-day metrics (4.7 MB of JSON) only while a day lacks one, not every 5 min, and skips the per-container series while parsing |
+  | dock-metrics | 118.6 | 68.0 right after the swap (16:01) | 375e388: one shared copy of each series name, bucket trees rebuilt full; on a copy of the live history 66.4 to 26.1 MiB after load, identical `/metrics` |
+
+  The first forecast run under the new allocator settings is the 13Z one; check the API's memory and the run's
+  duration after it. Bun `--smol` on the web runtimes gave nothing and was left out. Possible later work: OG image
+  rendering (about 64 MiB in each Next web container) and NPM.
+- Incident, my own: a throwaway run of the API image without `--no-healthcheck` (11:50) outlived its health check's
+  start period and turned unhealthy. The status Worker counts any unhealthy container as the server being down, so
+  the owner got a Dock message and a push until it was gone (12:05). The test recipe in §6 now passes
+  `--no-healthcheck`; keep such runs short.
 
 ### Hero patterns and a speed pass (2026-12-07, Claude)
 
