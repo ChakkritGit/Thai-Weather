@@ -832,3 +832,20 @@ html[lang='ja'] .splash-tag::after { content: 'サーバー管理'; }
 .cy-more { color: var(--muted); }
 .cy-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .cy .tiles { margin-bottom: 12px; }
+
+/* Lockdown Mode (iPhone, iPad, Mac) drops the unprefixed backdrop-filter and turns any var() inside
+   -webkit-backdrop-filter into none, so the nav pill, the chat field, the jump button and Glisse's panes lost their blur
+   and showed a bare tint (2026-12-07). There (and in Safari before 18, which draws these same blurs anyway) each blur
+   in this file, Glisse's own included (glisse.css loads first), is restated as a number. Keep this block last, after
+   every rule it restates, and in step with --glass-blur and the --lg-blur values. */
+@supports (-webkit-backdrop-filter: blur(1px)) and (not (backdrop-filter: blur(1px))) {
+  .lg-glass,
+  .dock-nav .lg-tab-bar::before,
+  .chat-row::before,
+  .chat-compose > .chat-latest { -webkit-backdrop-filter: blur(3px) saturate(1.5); }
+  .dock-nav .lg-tab-bar > .lg-tab-bar-glass,
+  .glass-mount > .lg-glass { -webkit-backdrop-filter: blur(0px) saturate(1.5); }
+  .lg-glass[data-copy],
+  .lg-tab-lens.lg-glass { -webkit-backdrop-filter: none; }
+  @media (min-width: 900px) { .glass-mount > .lg-glass { -webkit-backdrop-filter: none; } }
+}

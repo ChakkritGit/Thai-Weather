@@ -541,6 +541,17 @@ h1.home-title {
 @media (min-width: 861px) {
   .glass > .lg-glass { background-image: none; border-image-source: none; -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5); backdrop-filter: blur(var(--lg-blur)) saturate(1.5); }
 }
+/* Lockdown Mode (iPhone, iPad, Mac) drops the unprefixed backdrop-filter and turns any var() inside
+   -webkit-backdrop-filter into none, so every Glisse pane lost its blur and showed a bare tint (2026-12-07). The
+   layout's head script sets data-literal-blur there (and in Safari before 18, which draws these same blurs anyway);
+   each blur below restates one above as a number, in a lone -webkit- declaration that the minifier keeps (it folds a
+   -webkit- value into the unprefixed one when both are written). The panes that draw no backdrop come last. */
+:root[data-literal-blur] .lg-glass { -webkit-backdrop-filter: blur(3px) saturate(1.5); }
+:root[data-literal-blur] .lg-tab-bar .lg-tab-bar-glass { -webkit-backdrop-filter: blur(4px) saturate(1.5); }
+:root[data-literal-blur] .glass > .lg-glass { -webkit-backdrop-filter: blur(12px) saturate(1.5); }
+:root[data-literal-blur] :is(.map-layers .chip, .map-tools .btn) > .lg-glass { -webkit-backdrop-filter: blur(4px) saturate(1.5); }
+:root[data-literal-blur] .lg-tab-lens.lg-glass,
+:root[data-literal-blur] .lg-glass[data-copy] { -webkit-backdrop-filter: none; }
 /* WebGL glass (lib/mapGlass.ts, components/MapGlass.tsx): once a layer in the map's own canvas has drawn, the glass hosts
    (the parent of every GlassPane, marked by .wgl-pane) drop Glisse's pane and keep their tint, hover and pressed
    colours as their own background over the canvas. It works where Glisse can only blur (Safari). The city labels are

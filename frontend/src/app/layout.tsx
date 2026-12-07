@@ -61,6 +61,11 @@ export const viewport: Viewport = {
   ],
 };
 
+/** Lockdown Mode knows only -webkit-backdrop-filter, and resolves any var() in it to none (see base.css). */
+const LITERAL_BLUR =
+  "if(!CSS.supports('backdrop-filter','blur(1px)')&&CSS.supports('-webkit-backdrop-filter','blur(1px)'))" +
+  "document.documentElement.setAttribute('data-literal-blur','')";
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { lang, theme } = await getPrefs();
   const { t } = translate(lang);
@@ -74,6 +79,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={lang} data-theme={theme ?? undefined} suppressHydrationWarning>
       <head>
+        {/* before the first paint: base.css swaps in literal blurs where only -webkit-backdrop-filter works (Lockdown Mode) */}
+        <script dangerouslySetInnerHTML={{ __html: LITERAL_BLUR }} />
         {/* the body text's two files (Thai + Latin): fetched with the HTML instead of after the CSS */}
         <link rel="preload" href="/fonts/plex/ibm-plex-sans-thai-400-thai.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/fonts/plex/ibm-plex-sans-thai-400-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
