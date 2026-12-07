@@ -195,6 +195,10 @@ Python numerical worker and separate Python verification container retained. See
   files needs a counterpart there; check with headless Chromium `--disable-webgl --disable-3d-apis`. The map glass
   (WebGL) is skipped on it, so the panes keep Glisse's glass.
 - Pages scroll inside `.app-main` (Thai Weather) / `<main id="app-scroll">` (Drive Music), not the window.
+- **No `docker volume prune` on the VPS.** `dock-scan-cache` (Trivy's database, about 1.9 GB) belongs to the
+  nightly image scan, whose container is removed after each run: between runs Docker lists the volume as unused
+  and "reclaimable". `rust-check-*` are caches of the Rust check recipe. Build cache and unused images are safe to
+  clear; at 42% disk use (2026-12-07) nothing needs it.
 - iOS 27.2 shows letter tiles for every site in "Add to Home Screen" (github.com too) — an iOS bug. Don't
   rework the icons again.
 
@@ -303,21 +307,58 @@ no local cargo), run the suites on the VPS in throwaway containers, `nice -n 19 
 - The status alert e-mail (sent once as a test on 2026-10-16) renders well in Gmail and is not in spam.
 - The PM2.5 view (button PM2.5 on the map): forecast shading + station dots, no other layer at the same time.
 
-## 8. Where the sites stand (Lighthouse 13.5, mobile, 2026-10-16)
+## 8. Where the sites stand (Lighthouse 13.5, mobile, 2026-12-07)
 
 | Site | Perf | A11y | Best practices | SEO | Agentic |
 |---|---|---|---|---|---|
-| thai-weather (map) | 85–95 | 100 | 100 | 100 | 100 |
-| chakkritton.com | ~66–77 (hero art is chosen in the browser by design) | 100 | 100 | 100 | 100 |
-| expenses /login | ~85–91 | 100 | 100 | 100 | 100 |
-| drive-music | ~70–87 | 100 | 100 | 100 | 100 |
-| status | ~97 | 100 | 100 | 100 | 100 |
+| thai-weather (map) | 76–82 (see below) | 100 | 100 | 100 | 100 |
+| chakkritton.com /en | 85–92 (hero picture chosen in the browser) | 100 | 100 | 100 | 100 |
+| calorieflow / | 89–92 | 100 | 100 | 92 (canonical, by design) | 100 |
+| expenses /login | 97–98 | 100 | 100 | 100 | 100 |
+| whiteboard / | 90–98 | 100 | 100 | 100 | 100 |
+| docker (Dock) | 94–95 | 100 | 100 | 54 (noindex, by design) | 100 after 2026-12-07 |
+| drive-music (2026-10-16) | ~70–87 | 100 | 100 | 100 | 100 |
+| status (2026-10-16) | ~97 | 100 | 100 | 100 | 100 |
+
+Thai Weather was 85–95 in October. Its largest paint is now the tab bar's glass rim: Glisse draws the rim in the
+browser and sets it as a `background-image` data URL, so Lighthouse's simulation waits for all the page's script
+(5–6 s simulated, 0.3–0.5 s observed). Glass work is paused by the owner; left as it is.
 
 Performance moves ±10 between runs. The map page renders on the server now; only `WeatherMap`
 (MapLibre) is `dynamic(..., { ssr: false })` inside `views/MapPage.tsx` — keep it that way, and keep
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### Hero patterns and a speed pass (2026-12-07, Claude)
+
+Owner: the ASCII and circuit hero patterns showed too little of the picture ("ต้องย่อและเพิ่มรายละเอียด?"), and
+"ทุกระบบสามารถ optimize ได้ดีกว่านี้ได้อีกไหม". Done:
+- Portfolio a96c4fc: ASCII is drawn in the pattern worker too; the worker loads JetBrains Mono from the page's own
+  `@font-face` rules (only the faces the ramp needs). Worst frame after the splash at 4x CPU: 183 ms to 33 ms. The
+  canvas carries `-webkit-font-smoothing: auto`: the page's `antialiased` reaches only a canvas drawn on the main
+  thread, and with it both paths draw the same pixels.
+- Portfolio f52a0a0: detail. The tones were the problem, not the cell size: a dark bronze face or a gold painting came
+  out as one even texture. Now CLAHE local contrast (`localContrast`, regions of about 200 px), ASCII leaves ink under
+  40 blank (no blue haze on the ground) and draws semi-bold glyphs, marks are lifted on the dark ground and deepened on
+  paper (`markTone`), and the circuit has 6 px cells (5 on phones) with density ink^0.7. Tuned in a scratch lab page
+  (the repo's pattern code bundled with esbuild, the hero pictures rendered with Playwright), not a Next rebuild per try.
+- Portfolio 2011839: a pattern worker that fails to start used to leave the art blank for good (Lighthouse caught its
+  script 404ing mid-rollout: new HTML, old container). Those canvases now show their fallback; later ones draw here.
+- CalorieFlow 904f14c: Anuphan from `next/font/google` (variable; Thai 35 KB + Latin 19 KB preloaded) instead of six
+  static TTFs (457 KB, all preloaded, 64% of the landing page's bytes). Same design and weights.
+- Whiteboard f35a18e: the landing scene's cursor name tags mix 35% black into their colour (contrast 2.7 and 3.4:1 to
+  5.7 and 6.9:1).
+- Measured and left as they are: Thai Weather (the two `layers/temp` requests are step N and a prefetch of N+1; a layer's
+  `toDataURL` costs 17-27 ms at 4x CPU; the load is MapLibre's own JS, about 1.9 s of long tasks at 4x). CalorieFlow's
+  "/" in the visitor's language by rewrite (Lighthouse flags the canonical for en-US browsers; crawlers get Thai, by
+  design). Inline CSS stays on Portfolio only: CalorieFlow is opened daily and a cached stylesheet serves it better.
+  Whiteboard's six Mali files are three weights x two scripts (Mali has no variable font). Docker's "reclaimable"
+  volumes are caches, not forgotten data (§5).
+- Lighthouse run while a rollout is under way loads scripts from both deployments (two `dpl` ids): measure after
+  `rollout ...: done`.
+- Dock's nginx answered every path with the page (200 `text/html`), `/llms.txt` and `/.well-known/ai-catalog.json`
+  included (agentic 50). It routes by hash, so a path that is no file is a 404 now.
 
 ### Audit of the six apps (2026-12-06, Claude)
 
