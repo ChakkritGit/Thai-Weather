@@ -104,8 +104,10 @@ impl Gateway {
             )
         {
             let c = v.claims;
-            let role_ok = c["role"] == "service_role" || (c["role"] == "authenticated" && c["sub"].is_string());
-            return (times_ok(&c) && c["iss"] == "expenses" && c["exp"].is_number() && role_ok).then_some(Caller::App(c));
+            let role_ok = c["role"] == "service_role"
+                || (c["role"] == "authenticated" && c["sub"].is_string());
+            return (times_ok(&c) && c["iss"] == "expenses" && c["exp"].is_number() && role_ok)
+                .then_some(Caller::App(c));
         }
         if self.issuer.is_empty() {
             return None;
@@ -219,7 +221,10 @@ impl Gateway {
                 }
                 out.insert("iat".into(), json!(now));
                 // the app's tokens live a minute; never longer here
-                out.insert("exp".into(), json!(c["exp"].as_f64().unwrap_or(0.0).min((now + 120) as f64)));
+                out.insert(
+                    "exp".into(),
+                    json!(c["exp"].as_f64().unwrap_or(0.0).min((now + 120) as f64)),
+                );
                 self.sign(&Value::Object(out)).ok()
             }
             Caller::User(c) => {
@@ -391,7 +396,10 @@ async fn site_health(State(g): State<Arc<Gateway>>) -> HttpResponse {
     // PostgREST's configured anon role matches a public request through the gateway.
     let ok = g
         .http
-        .get(format!("{}/plans?select=id&limit=1", g.rest.trim_end_matches('/')))
+        .get(format!(
+            "{}/plans?select=id&limit=1",
+            g.rest.trim_end_matches('/')
+        ))
         .timeout(Duration::from_secs(5))
         .send()
         .await

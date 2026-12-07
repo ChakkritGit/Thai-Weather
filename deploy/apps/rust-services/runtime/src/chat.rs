@@ -35,6 +35,22 @@ const CALLS: usize = 4;
 /// one tool result's share of what the model reads
 const RESULT_CHARS: usize = 6000;
 
+/// The parts of `/metrics` a daily digest reads. The per-container series, most of the 4.7 MB week, are skipped while
+/// parsing instead of becoming a tree of values that the allocator then keeps.
+#[derive(serde::Deserialize)]
+struct DigestMetrics {
+    #[serde(default)]
+    times: Value,
+    #[serde(default)]
+    step: Value,
+    #[serde(default)]
+    host: Value,
+    #[serde(default)]
+    nginx: Value,
+    #[serde(default)]
+    snapshot: Value,
+}
+
 /// Where the chat reads the server's data (production defaults; the contract test points them at a fake).
 struct Urls {
     metrics: String,
@@ -199,17 +215,19 @@ impl App {
             .await;
     }
     async fn get(&self, url: String) -> Value {
-        let Ok(r) = self
+        self.get_as(url).await.unwrap_or(Value::Null)
+    }
+    /// The JSON at `url` read as `T`; None when it cannot be fetched or read.
+    async fn get_as<T: serde::de::DeserializeOwned>(&self, url: String) -> Option<T> {
+        let r = self
             .client
             .get(url)
             .timeout(Duration::from_secs(15))
             .send()
             .await
-        else {
-            return Value::Null;
-        };
+            .ok()?;
         if !r.status().is_success() {
-            return Value::Null;
+            return None;
         }
         // dock-metrics sends /metrics gzipped whatever the request asks, and this client does not unpack it by itself
         // (before 2026-11-20 that left the daily digests unwritten)
@@ -217,43 +235,56 @@ impl App {
             .headers()
             .get(reqwest::header::CONTENT_ENCODING)
             .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"));
-        let Ok(body) = r.bytes().await else {
-            return Value::Null;
-        };
+        let body = r.bytes().await.ok()?;
         if !gzip {
-            return serde_json::from_slice(&body).unwrap_or(Value::Null);
+            return serde_json::from_slice(&body).ok();
         }
         let mut raw = Vec::new();
-        match flate2::read::GzDecoder::new(&body[..]).read_to_end(&mut raw) {
-            Ok(_) => serde_json::from_slice(&raw).unwrap_or(Value::Null),
-            Err(_) => Value::Null,
-        }
+        flate2::read::GzDecoder::new(&body[..])
+            .read_to_end(&mut raw)
+            .ok()?;
+        serde_json::from_slice(&raw).ok()
     }
     async fn collect(&self, now: i64) -> Result<(), Error> {
-        let m = self
-            .get(format!("{}/metrics?range=7d", self.urls.metrics))
-            .await;
-        if m.is_null() {
+        let today = r::day(now);
+        let minutes = (now + 25_200_000).rem_euclid(r::DAY) / 60_000;
+        // The 7-day metrics are a few MB of JSON once unpacked: fetched only while a day still lacks its digest, not on
+        // every 5-minute tick (each parse took tens of MB here, and dock-metrics rebuilt the whole reply for it)
+        let mut missing = Vec::new();
+        {
+            let db = self.db.locked();
+            for k in (0..=6).rev() {
+                let day = r::day(now - k * r::DAY);
+                if day == today && minutes < 1430 {
+                    continue;
+                }
+                let have = db
+                    .query_row("SELECT 1 FROM digests WHERE day=?", [&day], |r| {
+                        r.get::<_, i64>(0)
+                    })
+                    .optional()?
+                    .is_some();
+                if !have {
+                    missing.push(day);
+                }
+            }
+        }
+        if missing.is_empty() {
             return Ok(());
         }
+        let Some(m) = self
+            .get_as::<DigestMetrics>(format!("{}/metrics?range=7d", self.urls.metrics))
+            .await
+        else {
+            return Ok(());
+        };
+        let m = json!({"times":m.times,"step":m.step,"host":m.host,"nginx":m.nginx,"snapshot":m.snapshot});
         let a = self
             .get(format!("{}/stats?days=8", self.urls.analytics))
             .await;
-        let today = r::day(now);
-        let minutes = (now + 25_200_000).rem_euclid(r::DAY) / 60_000;
         let db = self.db.locked();
-        for k in (0..=6).rev() {
-            let day = r::day(now - k * r::DAY);
-            if day == today && minutes < 1430 {
-                continue;
-            }
-            let have = db
-                .query_row("SELECT 1 FROM digests WHERE day=?", [&day], |r| {
-                    r.get::<_, i64>(0)
-                })
-                .optional()?
-                .is_some();
-            if !have && let Some(d) = r::digest(&day, &m, &a) {
+        for day in missing {
+            if let Some(d) = r::digest(&day, &m, &a) {
                 db.execute(
                     "INSERT OR IGNORE INTO digests(day,data) VALUES(?,?)",
                     params![day, d.to_string()],
@@ -1332,6 +1363,48 @@ mod tests {
             a.month_report(&this, now).await,
             format!("ไม่มีสรุปรายวันของเดือน {this}")
         );
+    }
+
+    #[tokio::test]
+    async fn daily_digests_fetch_the_week_only_while_a_day_is_missing() {
+        let fetched = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = fetched.clone();
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-20T23:55:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        let t = now as f64 / 1000.;
+        let base = fake(Arc::new(move |_: &str, path: &str, _: &str| match path {
+            "/metrics?range=7d" => {
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                // one sample on each of the seven days, and a container series the digest never reads
+                let times = (0..7)
+                    .map(|k| t - 600. - k as f64 * 86400.)
+                    .collect::<Vec<_>>();
+                let body = json!({"step":600,"times":times,"host":{"cpu_user":[1,2,3,4,5,6,7]},
+                    "containers":{"fixture":{"cpu":[9,9,9,9,9,9,9]}},"snapshot":{"mem_total":8}});
+                (200, gzip(&body), true)
+            }
+            "/stats?days=8" => (200, br#"{"series":[]}"#.to_vec(), false),
+            _ => (404, b"{}".to_vec(), false),
+        }))
+        .await;
+        let a = app(&base, None, "/nonexistent");
+        a.collect(now).await.unwrap();
+        a.collect(now + 300_000).await.unwrap();
+        assert_eq!(fetched.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let (days, today): (i64, String) = a
+            .db
+            .locked()
+            .query_row(
+                "SELECT count(*), (SELECT data FROM digests WHERE day='2026-11-20') FROM digests",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(days, 7);
+        let today: Value = serde_json::from_str(&today).unwrap();
+        assert_eq!(today["cpuAvg"], json!(1.0));
+        assert_eq!(today["memTotal"], json!(8));
     }
 
     #[tokio::test]
