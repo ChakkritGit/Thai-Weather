@@ -25,7 +25,7 @@ def normalise(text: str) -> str:
 
 @dataclass(frozen=True)
 class Index:
-    """The 88k places as flat arrays: about 20 MB, where one Python object per field took 108 MB of the worker."""
+    """The 88k places as flat arrays: about 27 MB, where one Python object per field took 108 MB of the worker."""
 
     keys: np.ndarray  # each place's distinct normalised names, the places in file order
     key_place: np.ndarray  # the place row of each key
