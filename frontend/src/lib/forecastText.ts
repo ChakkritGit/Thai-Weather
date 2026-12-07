@@ -3,7 +3,7 @@ import { categorise } from './color';
 import { isPartialDay } from './alertText';
 import type { Lang } from '../i18n/dict';
 
-const HEAVY_RAIN = new Set(['heavy', 'veryHeavy', 'extreme']);
+export const HEAVY_RAIN = new Set(['heavy', 'veryHeavy', 'extreme']);
 
 /**
  * Generate a short forecast sentence in the style of TMD public forecasts,

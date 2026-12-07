@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // forecast pages change when a new run is made (every 6 h), not on every request
   const meta = await fromApi<Meta>("/api/v1/meta", 600);
   const updated = meta?.run?.created ? new Date(meta.run.created) : new Date();
-  const forecast = [paths.map, paths.provinces, paths.alerts].map((p, i) => ({
+  const forecast = [paths.home, paths.map, paths.provinces, paths.alerts].map((p, i) => ({
     url: `${base}${p}`,
     lastModified: updated,
     changeFrequency: "hourly" as const,

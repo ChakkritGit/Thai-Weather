@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'พยากรณ์อากาศความละเอียด 2 กม. ทั่วประเทศไทย พร้อมแจ้งเตือนพายุฝนฟ้าคะนองและฝนหนักจากเรดาร์',
     lang: 'th',
     dir: 'ltr',
-    start_url: '/',
+    start_url: '/map',
     scope: '/',
     display: 'standalone',
     background_color: '#f4f7fa', // --color-bg-canvas

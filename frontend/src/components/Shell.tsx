@@ -213,7 +213,7 @@ export function FooterBody({ updated }: { updated: string | null }) {
 
 export function Footer({ updated }: { updated: string | null }) {
   const pathname = usePathname() ?? '/';
-  if (pathname === '/') return null;
+  if (pathname === paths.map) return null;
   return (
     <footer className="site-footer">
       <FooterBody updated={updated} />

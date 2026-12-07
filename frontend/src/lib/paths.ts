@@ -13,8 +13,9 @@ export function findProvince<T extends Pick<ProvinceInfo, 'id' | 'name_en'>>(lis
 }
 
 export const paths = {
-  map: '/',
-  mapAt: (lat: number, lon: number) => `/?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`,
+  home: '/',
+  map: '/map',
+  mapAt: (lat: number, lon: number) => `/map?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`,
   provinces: '/provinces',
   province: (p: Pick<ProvinceInfo, 'name_en'>) => `/provinces/${provinceSlug(p)}`,
   alerts: '/alerts',

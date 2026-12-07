@@ -58,6 +58,11 @@ const nextConfig = {
       },
     ];
   },
+  async redirects() {
+    // The map was at / until 2026-12-07: shared points and push alerts (/?lat=…&lon=…) open it at /map; the query
+    // goes along
+    return [{ source: '/', has: [{ type: 'query', key: 'lat' }, { type: 'query', key: 'lon' }], destination: '/map', permanent: true }];
+  },
   async rewrites() {
     return [
       { source: '/api/v1/:path*', destination: `${API}/api/v1/:path*` },

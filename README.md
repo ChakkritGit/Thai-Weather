@@ -33,7 +33,7 @@
 | **แก้ไขด้วยสถานี** | `POST /api/v1/observations` → residual analysis ตามระยะทาง/ความสูง |
 | **เปรียบเทียบได้ทุกจุด** | โหมดเลื่อนเทียบ 22 กม. ↔ 2 กม. และกราฟ “ทำไมต่างจากโมเดล” |
 | **Design system** | DTCG tokens → CSS / TypeScript / เกณฑ์ที่ backend ใช้ร่วม |
-| **SEO & แชร์ได้** | หน้าจังหวัดแยก URL (`/provinces/chiang-mai`) render ฝั่ง server พร้อม title/description เป็นข้อความพยากรณ์, sitemap.xml, ลิงก์จุดบนแผนที่ `/?lat=..&lon=..` |
+| **SEO & แชร์ได้** | หน้าจังหวัดแยก URL (`/provinces/chiang-mai`) render ฝั่ง server พร้อม title/description เป็นข้อความพยากรณ์, sitemap.xml, ลิงก์จุดบนแผนที่ `/map?lat=..&lon=..` (ลิงก์เก่า `/?lat=..&lon=..` เปลี่ยนทางให้เอง) |
 
 ## เริ่มใช้งาน
 

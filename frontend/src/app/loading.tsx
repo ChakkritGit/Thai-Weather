@@ -1,13 +1,6 @@
-import { PanelSkeleton } from '@/components/States';
+import { PageSkeleton } from '@/components/States';
 
-/** Default route placeholder: the map layout (map route is the most common entry point). */
+/** Placeholder for the home page and any route without its own. */
 export default function Loading() {
-  return (
-    <div className="map-page" aria-busy="true">
-      <div className="map-stage" />
-      <aside className="map-sidebar">
-        <PanelSkeleton />
-      </aside>
-    </div>
-  );
+  return <PageSkeleton variant="cards" />;
 }

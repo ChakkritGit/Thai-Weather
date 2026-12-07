@@ -530,7 +530,7 @@ async fn llms(State(app): State<Arc<App>>) -> Response {
         slots[slot] = app.site.clone();
     }
     for (slot, path) in [
-        (3, "/"),
+        (3, "/map"),
         (5, "/provinces"),
         (7, "/provinces/chiang-mai"),
         (9, "/alerts"),
