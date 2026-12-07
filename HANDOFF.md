@@ -339,6 +339,33 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Portfolio: water wake, warm paper, black hole artwork, accent colours (2026-12-07, Claude)
+
+The owner asked for: the hero pattern to tear like a stick through water under the mouse; light mode on warm paper
+instead of white; a fix for the hero buttons overflowing on the phone; the black hole as a main artwork; a switch for
+the mouse effect; and the accent colour as a choice, with Blade Runner's and the TVA's oranges. Done:
+- f3d960a: the mouse tears a patterned hero like water, and it heals in 1.3 s (`lib/hero-wake.ts`,
+  `pattern-wake.ts`; runs in the pattern worker; mouse only; off for reduced motion).
+- 26d074d: the light theme is on warm paper (`--paper #f7f3ea`, surface `#fcfaf4`; the manifest and theme-color
+  follow). The owner was asked whether the other apps should get the paper too (no answer yet).
+- 787619f:
+  - Studio > Home can make the black hole the hero artwork: three.js, settled at frame 12, 30 fps.
+  - Without WebGL (Lockdown Mode) or with reduced motion it shows the still `/hero/gargantua.webp`.
+  - Studio > Home also has a Mouse effect switch.
+  - `min-w-0` on the hero text column: the h1's scramble had widened it past a phone's width.
+- 6e153d3: Studio > Home > Accent colour offers blue (the default), Blade Runner orange, TVA retro orange, Matrix
+  green and Tron cyan.
+  - Stored in a `site.accent` Setting row; the layout renders it as `<html data-accent>`.
+  - `globals.css` holds each accent's tokens for both themes. Bright fills carry dark ink; every text pair is at least
+    4.5:1.
+  - Two new tokens: `--duotone` (screened over grey pictures and patterns, and in the egg's pull) and `--hero-accent`.
+  - Saving calls `revalidatePath('/', 'layout')`.
+  - `accent.test.ts` keeps the studio's swatches equal to the CSS.
+  - The favicon, app icon and OG card stay blue.
+- Live settings are unchanged (collage + ASCII + blue). The black hole and the accents wait for the owner to pick them.
+- Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
+  targets `localhost`. Live is fine. Test on `/en`.
+
 ### Lockdown Mode glass (2026-12-07, Claude)
 
 Owner: "ตอนเปิด lockdown mode ใน iphone แล้วทำให้พื้นหลังของ Glisse มันโปร่งใส ทุกระบบที่ใช้ Glisse". Measured in WebKit
