@@ -280,6 +280,7 @@ button {
   :root[data-map-glass='on']:not(:has(.map-page[data-sheet])) .bottom-nav .lg-tab-bar-glass {
     background-color: transparent;
     background-image: none;
+    border-image-source: none;
     -webkit-backdrop-filter: blur(1px);
     backdrop-filter: blur(1px);
   }
@@ -294,6 +295,7 @@ button {
   /* Glisse's own refracting lens (Chromium) would draw a second lens over the map's */
   :root[data-map-glass='on']:not(:has(.map-page[data-sheet])) .bottom-nav .lg-tab-bar .lg-tab-lens.lg-glass {
     background-image: none;
+    border-image-source: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -506,6 +508,18 @@ h1.home-title {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
+/* Glisse paints its rim, a PNG it draws once the page is idle, as a background image, and Chrome reports a background
+   image as content: the late rim became the page's largest paint (the map's tab bar, LCP 6 s in Lighthouse). A border
+   image paints the same picture over the same box and is no LCP candidate. Glisse's own rules (resting lens off,
+   refracting lens on) are mirrored here, and every state below that drops the rim drops its source too (the longhand:
+   the minifier writes `border-image: none` as an empty value, which browsers ignore). Measured in Chromium and
+   WebKit: the same pixels but the 1px hairline, which the rim now covers (up to 39/255 along it in dark mode). */
+:root .lg-glass { background-image: none; border-image: var(--lg-rim, none) 0 fill / 0 / 0 stretch; }
+:root .lg-tab-lens.lg-glass { border-image-source: none; }
+:root .lg-tab-bar[data-refracting] .lg-tab-lens.lg-glass {
+  background-image: none;
+  border-image: var(--lg-rim, none) 0 fill / 0 / 0 stretch;
+}
 /* Glisse's Liquid Glass is the host's first child (components/GlassPane.tsx), z -1 inside the host's own stacking context.
    The host keeps border, radius, shadow and text but gives up background and backdrop-filter: its own would cut the pane off from the map. */
 .glass:has(> .lg-glass) {
@@ -525,7 +539,7 @@ h1.home-title {
 /* on a desktop the panes are wide cards (legend, timeline, search): a lens across them bends only their edges, which
    read as a darker rim (Chromium); they keep the plain blur. The round map buttons and layer chips keep the lens. */
 @media (min-width: 861px) {
-  .glass > .lg-glass { background-image: none; -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5); backdrop-filter: blur(var(--lg-blur)) saturate(1.5); }
+  .glass > .lg-glass { background-image: none; border-image-source: none; -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5); backdrop-filter: blur(var(--lg-blur)) saturate(1.5); }
 }
 /* WebGL glass (lib/mapGlass.ts, components/MapGlass.tsx): once a layer in the map's own canvas has drawn, the glass hosts
    (the parent of every GlassPane, marked by .wgl-pane) drop Glisse's pane and keep their tint, hover and pressed
