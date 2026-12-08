@@ -391,6 +391,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   each letter and gulps (+13%, `GULP` 260 ms) after the last, then flies as before. About a second longer; a click
   skips to the reel. The landing C now takes `--brand-ink` (it turned white, wrong on the orange mark).
   Frame-by-frame check: Playwright `page.clock.install()` + `runFor` on `next start`, `/en?splash`.
+- 2026-12-08, 405a239 (owner: the C that lands is not the navbar's C): from the gulp into the flight (`RESHAPE`
+  560 ms) the font's C morphs into LogoMark's square C. `fontC()` traces the glyph (ellipse fitted to the bowl, then
+  rays from its centre read the glyph's inner/outer edge at 29 points), `markC()` gives the mark's stroke edges at
+  the same 29 points (corners on points; a box unit is capH / 24 because the flight's `endScale` maps the cap height
+  to half the mark), `fillC()` fills between them. The trace is opaque over the glyph fading out beneath it.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
