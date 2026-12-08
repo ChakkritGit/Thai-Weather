@@ -433,6 +433,13 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   Drawn designs are the loupe's picture (`svgOf(..., 2)`, via PatternArt's `onSource` under a pattern), glyphs are as
   bright as the picture under them (none over dark or empty). No source (motion design, backdrop off): no loupe.
   Check Safari in Playwright WebKit (`webkit-2370/pw_run.sh`), or Chromium with a Safari user agent.
+- 2026-12-08, a814ba5 (owner): the header capsule bends the hero too where the backdrop cannot be bent
+  (`components/layout/header-copy.ts`): while settled with `data-art-under`, a copy of the hero sits behind Glisse's
+  pane (`.header-copy`, lined up every frame, bent by the pane's own `--lg-bezel/thickness/refraction`), the bar gets
+  `data-bend-copy` and the pane's blur drops from the frosted 20 px to 3 px. Elsewhere frosted as before. Shared code
+  in `lib/glass-copy.ts` (`lensFilter`: Glisse's rounded-box map, a new filter id per build because WebKit never
+  re-resolves a missing/replaced `url(#id)`; `copyUnder(section, skipSelector, host)`). WebKit draws an SVG
+  displacement only on an element with its own layer: both copies carry `transform: translateZ(0)`.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
