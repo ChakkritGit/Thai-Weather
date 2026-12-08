@@ -964,6 +964,15 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   scanned): moved to the 12-01 build (0 fixable), health and weather-web-api by rollout.sh, the rest one by one.
   Portainer: still the same 7 HIGH, stays on 2.45.3. Same day: all six apps on Next.js 16.5.0 (owner asked;
   released 2026-12-02, so before the 14-day rule) with sharp 0.35.6.
+- 2026-12-08 (owner showed Dock's image page: "แก้ได้ไหม"): NPM had 2 CRITICAL + 132 HIGH fixable, all but six
+  in linux-libc-dev 6.12.118 (fixed 6.12.121), the rest OpenSSL 3.5.9 (3.5.10-1~deb13u1). 6061e67: `deploy/npm`
+  purges gcc/g++/make/cpp/libc6-dev/linux-libc-dev (jc21 ships them only so certbot DNS plugins can compile at
+  `pip install` time; all four certificates use webroot) and `DEBIAN_UPDATES` 2026-12-08. A throwaway container
+  with the purge loaded bcrypt/better-sqlite3 and certbot's crypto, and no ELF lost a library. Candidate on copied
+  volumes matched all 13 hosts (status and HTTP version) and the admin API; swap 11 s offline. Rescan: NPM 0
+  fixable CRITICAL/HIGH, 706 findings in all (was 3,082). The running image's record was already gone, so the
+  rollback is rebuilding 987a857's `deploy/npm` (volumes in `/root/npm-volumes-20261208.tgz`, 0600; delete after a
+  week). Portainer: `lts` still 2.45.4 (2026-11-18) with the same 7 HIGH in its Go dependencies; stays on 2.45.3.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
