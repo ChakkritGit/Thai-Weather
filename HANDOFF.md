@@ -440,6 +440,12 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   in `lib/glass-copy.ts` (`lensFilter`: Glisse's rounded-box map, a new filter id per build because WebKit never
   re-resolves a missing/replaced `url(#id)`; `copyUnder(section, skipSelector, host)`). WebKit draws an SVG
   displacement only on an element with its own layer: both copies carry `transform: translateZ(0)`.
+- 2026-12-08, b6b134a (owner: fast loupe drag hitches, content black while scrolling): copies repaint a canvas only
+  when it says it changed (`canvasChanged(canvas, movingMs)` from PatternArt's paints and wake, and the loupe's lens);
+  one displacement per filter (the loupe's colour split is gone), maps cached per shape at 1 px per CSS px; the
+  header's copy rests (`copy.rest(true)`) off the art instead of being rebuilt, and finds the hero with
+  `!into.contains(el)` (the header comes first in the DOM, so a plain `querySelector('[data-art]')` finds its copy).
+  Scroll entrances (`motion/reveal.tsx`) start 25% of a screen ahead: before, every card arrived at opacity 0.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
