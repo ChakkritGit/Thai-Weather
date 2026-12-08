@@ -275,6 +275,7 @@ container as the server down: a Dock alert and a push, 2026-12-07):
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
 - After 2026-12-10, once Dock's charts and the security page look right: delete `/root/dock-metrics-bak-20261207`
   (history and security state saved at the 375e388 swap) and the image `dock-metrics:rollback-20261207`.
+  Scheduled on the VPS by `cleanup-backups-202612.timer` (2026-12-08, §9 security fixes): check it ran.
 
 ### Watch after deploys of 2026-10-17 → 18
 - **Rust API (2026-10-18):** the first ordinary forecast after cutover completed successfully at
@@ -363,6 +364,14 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   - `accent.test.ts` keeps the studio's swatches equal to the CSS.
   - The favicon, app icon and OG card stay blue.
 - Live settings are unchanged (collage + ASCII + blue). The black hole and the accents wait for the owner to pick them.
+  (Since then the owner set Blade Runner live.)
+- 2026-12-08, CRT scanlines (owner: buttons and dyed pictures with retro orange TV lines, only under the Blade
+  Runner and TVA accents), 49bcd5d + 5f39c6d:
+  - `Button` primary/secondary/outline carry `crt` (primary also `crt-fill`): faint orange lines, dark ones on the
+    orange fill, plain on hover for a fill; none under `prefers-contrast: more`.
+  - `.duotone` covers get lines as a `::before` over the picture.
+  - None on the hero artwork or its collage pictures (owner: "ตรง artwork ไม่ต้องใส่"; `:not([data-art] *)`).
+  - The block is "CRT scanlines" in `globals.css`. Checked live: buttons and all 6 covers lined, the art plain.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
@@ -424,6 +433,13 @@ Owner: "thaiweather ทำหน้าแรกมาคั้นไว้เห
   - Verify peaked at 637 MiB and settled at 124.
   - So after a run the API sits above the 224.7 MiB from before the change. The next run (about 20:10 UTC) will
     show whether that is the current run's data, which stays, or growth.
+  - The next runs (checked 2026-12-08, Dock's 7-day series, hourly): 333 MiB after 14Z, 484 after 20Z, 617 after
+    02Z, then 169 at 04Z when the NPM image builds and host upgrades pressed on memory, and 263-265 after that.
+    The cgroup's `memory.stat` at 06:57 UTC: anon 104.7 MiB, file 170.8 (active 150.7, mapped 155.7); the engine
+    worker 103 MiB anon + 163 MiB file + 44 MiB swap, the Rust server 2 MiB + 59 swap. The climb between runs is
+    the page cache of the run files the worker maps, which the kernel gives back under pressure, not a leak in
+    the heap. The host reboot at 06:58 UTC reset it; to see whether the worker keeps mapping old runs, count the
+    run directories in `/proc/<worker pid>/maps` after a few runs.
 
   Bun `--smol` on the web runtimes gave nothing and was left out. Possible later work: OG image rendering (about
   64 MiB in each Next web container) and NPM.
@@ -973,6 +989,17 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   fixable CRITICAL/HIGH, 706 findings in all (was 3,082). The running image's record was already gone, so the
   rollback is rebuilding 987a857's `deploy/npm` (volumes in `/root/npm-volumes-20261208.tgz`, 0600; delete after a
   week). Portainer: `lts` still 2.45.4 (2026-11-18) with the same 7 HIGH in its Go dependencies; stays on 2.45.3.
+- 2026-12-08, later (owner: "ตรวจ dock ให้ที", Dock's host card showed 8 pending updates; then "reboot เลย"): host
+  `apt-get --with-new-pkgs upgrade` at 11:25 Bangkok: expat 2.6.1-2ubuntu0.9, zstd/libzstd1 1.5.5+dfsg2-2ubuntu0.1,
+  ICU 74.2-1ubuntu3.3, parted/libparted2t64 3.6-4ubuntu0.1, open-iscsi/libopeniscsiusr 2.1.9-3ubuntu5.6
+  (`updates-available` regenerated with `--force` so Dock's card cleared at once). No kernel, but dbus, docker,
+  logind and networkd kept the old libraries until the reboot at 06:58 UTC (13:58 Bangkok; run 20261208T0200Z
+  4.5 h old, refresher idle): 31/31 containers back within 2 min, sites 200, same run after, needrestart clean.
+  The rollback copies (`/root/dock-metrics-bak-20261207`, image `dock-metrics:rollback-20261207`,
+  `/root/npm-volumes-20261208.tgz`) go by themselves: `cleanup-backups-202612.timer` (daily 04:40 Bangkok) removes
+  the dock-metrics pair from 2026-12-11 if dock-metrics is healthy and `/security` answers, the NPM volumes from
+  2026-12-15, then deletes its own units. Dock's security watch flags the new unit files (and their removal later):
+  that is this timer. `/root/npm-volumes-20261203.tgz` (the 2.16 rollback) is still there.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
