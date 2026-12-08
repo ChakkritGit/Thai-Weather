@@ -396,6 +396,12 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   rays from its centre read the glyph's inner/outer edge at 29 points), `markC()` gives the mark's stroke edges at
   the same 29 points (corners on points; a box unit is capH / 24 because the flight's `endScale` maps the cap height
   to half the mark), `fillC()` fills between them. The trace is opaque over the glyph fading out beneath it.
+- 2026-12-08, c7598fb (owner: letters slid past the C's edges, some flashed during the flight, and the C should
+  move to the middle while they go in): the tail is clipped to the band right of the C (its height) plus its
+  counter and shrinks to `fit` the counter before the open side; reel noise is `REEL_GLYPHS` (no descenders), drawn
+  centred and squeezed to the letter's width; letters fade past the back of the C and the tail is not drawn after
+  the reel. The C glides to the screen's middle during the reel (`glide`; the letters take the rest of the shift,
+  so they only move left) and flies from there. The trace is now 57 points (1 box unit) and swaps in at once.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
