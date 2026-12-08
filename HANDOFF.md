@@ -362,7 +362,7 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   - Two new tokens: `--duotone` (screened over grey pictures and patterns, and in the egg's pull) and `--hero-accent`.
   - Saving calls `revalidatePath('/', 'layout')`.
   - `accent.test.ts` keeps the studio's swatches equal to the CSS.
-  - The favicon, app icon and OG card stay blue.
+  - The favicon, app icon and OG card stayed blue until aa9f59b (below).
 - Live settings are unchanged (collage + ASCII + blue). The black hole and the accents wait for the owner to pick them.
   (Since then the owner set Blade Runner live.)
 - 2026-12-08, CRT scanlines (owner: buttons and dyed pictures with retro orange TV lines, only under the Blade
@@ -372,6 +372,25 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   - `.duotone` covers get lines as a `::before` over the picture.
   - None on the hero artwork or its collage pictures (owner: "ตรง artwork ไม่ต้องใส่"; `:not([data-art] *)`).
   - The block is "CRT scanlines" in `globals.css`. Checked live: buttons and all 6 covers lined, the art plain.
+- 2026-12-08, aa9f59b (owner: the favicon, app icon and OG card should follow the accent): `lib/brand-assets.ts`
+  draws them with sharp from `ACCENT_SWATCHES` (now with `strong` = light `--brand-strong`, tested against the CSS).
+  - `/brand/<accent>/<file>`: favicon.ico (16/32/48), icon.svg, apple-icon.png, icon-192/512, icon-maskable-512
+    and the 26 launch screens (`splash-WxH@D-light|dark.png`, same layout as the old set, now on the warm paper).
+    Drawn once per process, `max-age` a month set in the route (next.config headers would override a route's, and
+    a 404 there is `no-store`). The layout links them by the current accent, so a new accent is a new URL.
+  - `/favicon.ico`, `/apple-touch-icon.png`, `/apple-touch-icon-precomposed.png` and the manifest read the accent
+    per request (a day's cache on the icons).
+  - The OG card: the mark and bars in the fill, eyebrow/subtitle/dots in `strong`.
+  - Gone: `src/app/icon.svg`, `apple-icon.png`, `favicon.ico`, `public/icon-*`, `public/apple-touch-icon*`,
+    `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
+  - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
+    card all orange.
+- 2026-12-08, 0b4d7b5 (owner: when the opening's word leaves only the C, that moment should be animated):
+  `components/home/splash.tsx` reels "hakkrit" into the C (`REEL` 900 ms, ease-in): the letters slide behind a clip
+  at the inner face of the C's back, shrink and close up down a funnel and scramble near it; the C bites (+7%) on
+  each letter and gulps (+13%, `GULP` 260 ms) after the last, then flies as before. About a second longer; a click
+  skips to the reel. The landing C now takes `--brand-ink` (it turned white, wrong on the orange mark).
+  Frame-by-frame check: Playwright `page.clock.install()` + `runFor` on `next start`, `/en?splash`.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
