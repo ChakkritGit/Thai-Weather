@@ -455,6 +455,39 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   drift). The host is the body's LAST child (`.header-copy`, fixed, z-49, inert): inside the header it came first in
   the DOM and `querySelector('footer')` found the copy. Made at idle after the splash; resting = laid out but hidden
   with animations paused. Tests: select the page's own nodes with `#main ...` or `.first()` (copies duplicate them).
+- 2026-12-09, e2f7455 (owner, iPhone in Lockdown Mode: "the navbar does not bend, back to the old blur"): the
+  header copy is gone (`header-copy.ts` deleted, no page mode or `.glass-page` in `glass-copy.ts`, no header
+  `canvasChanged` calls in the loupe or tag orb). Safari, iPhone browsers and Firefox have the frosted capsule again
+  (`data-no-bend`: 20 px blur, `--header-frost`); Chromium still bends the page behind with Glisse, as before 12-08.
+  The owner's Firefox "black page" (header in its top state, the rest black) did not reproduce in a clean Firefox
+  162 copy (GPU and software WebRender, 1920x1080 at 144 Hz); the page-sized filtered copy was the likely stall.
+- 2026-12-09, 4587aec (owner, Lockdown Mode: the loupe does not bend and has a shadow at its bottom right): the
+  system WebKit (macOS 27 WKWebView, as Safari on the iPhone) draws NO `feImage` in a CSS filter on HTML (data: or
+  blob: PNG, SVG, a reference to an element: all empty, in both modes; Playwright's WebKit 2370 differs, so test
+  WebKit filters with the system one). The missing map shifted the copy by -scale/2, and WebKit does not clip a
+  filtered element to its own rounded edge, hence the corner. `lensFilter` now picks per engine: WebKit gets
+  `drawn()`, the field made inside the filter from the outline of an opaque disc (SourceAlpha blurred by
+  0.17 x bezel, its slope across that width each way as R and G, scale 1.87 x refraction x thickness, fitted to
+  Glisse's shifts across the band the ring leaves open), with the region in objectBoundingBox units (a user-space
+  region landed a quarter of the width off); Firefox (`/\bGecko\/\d/`) keeps `pictured()`, the feImage map, because
+  it ignores a displacement whose map comes from the element's own pixels. DOM: `.loupe-copy` (round clip) > span
+  (the filter, own layer) > span (opaque `--paper` disc, the copy's host). Two blur widths matched Glisse better
+  (rms 0.017 against 0.06) but cost WebKit about five times as much (a 420 px loupe: 71 ms a frame against 16).
+- 2026-12-09, 2d552ee (owner): the loupe's view changes with a blur-fade, not the coin turn: lens canvas and label
+  blur (a twentieth of the width) and fade out, the view swaps at 42%, held to 58%, back in by 440 ms.
+- 2026-12-09, 13d5c75 (owner's easter egg, "a protein that tells being human, its code pairs seen through the
+  loupe"): in the code view the middle of the hero holds `GENE` CAC TGA ATG GCC AAC as base pairs on a turning
+  ladder, its amino acids H U M A N down the axis (TGA = selenocysteine; the commonest human codons), bases in the
+  rim's colours; the label reads HUMAN while the lens is over it (`geneAt` in loupe.tsx).
+- 2026-12-09, e4396f6 (owner): the logo (`.logo-mark`) turns from a square to a circle as the capsule floats
+  (350 ms), concentric with its round ends; a festival ornament moves 3 px in onto its shoulder.
+- Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
+  (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
+  `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
+  (WKWebView and Playwright) do not draw backdrop-filter: check computed styles for the capsule. Playwright's Firefox
+  cannot start here (macOS blocks the Firefox data folder): copy Firefox.app, give the copy its own
+  `application.ini` (Name, Profile, RemotingName changed) through `XUL_APP_FILE`, and drive it over WebDriver BiDi
+  (`--remote-debugging-port`), with a policies.json that turns updates off. Never the owner's own Firefox.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
