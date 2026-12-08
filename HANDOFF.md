@@ -402,6 +402,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   centred and squeezed to the letter's width; letters fade past the back of the C and the tail is not drawn after
   the reel. The C glides to the screen's middle during the reel (`glide`; the letters take the rest of the shift,
   so they only move left) and flies from there. The trace is now 57 points (1 box unit) and swaps in at once.
+- 2026-12-08, a3e959d (owner: letters pulled in as by a black hole, rainbow edges like bent light): near the C
+  (`p`, 0 a funnel's length out to 1 at its back) a letter stretches along the pull (x up to 4.2), thins across, and
+  its middle leads its ends (each half sheared about the centre line: a < into the C). `SPECTRUM` copies (red,
+  amber, cyan, violet) are drawn behind, each bent less or more and set behind or ahead, alpha = the letter's
+  squared so they fade first. About 70 `fillText` a frame at most, for under a second.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
