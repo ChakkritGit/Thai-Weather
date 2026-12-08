@@ -407,6 +407,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   its middle leads its ends (each half sheared about the centre line: a < into the C). `SPECTRUM` copies (red,
   amber, cyan, violet) are drawn behind, each bent less or more and set behind or ahead, alpha = the letter's
   squared so they fade first. About 70 `fillText` a frame at most, for under a second.
+- 2026-12-08, 9fe7f28 (owner: the C turning into the navbar's looked broken): `fontC` now traces at
+  `TRACE_SCALE` 4 with sub-pixel edges (bilinear coverage, crossing interpolated), `C_POINTS` 241, two light
+  smoothing passes; its sweep runs between the last rays that meet each tip (`tip()`), so the ends follow the
+  terminals' cuts. `markC` samples its outer and inner edges as separate paths by length (`along()`); the old
+  pushed-out centre line doubled back at the inner corners (ticks mid-morph). Tracing costs ~5-14 ms once.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
