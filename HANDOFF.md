@@ -424,7 +424,15 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   over the hero (glass dome, black ring with an engraved rim, styles in globals.css under "The hero's loupe"). Lens
   `HOLE` 0.58 of its width, `ZOOM` 1.5: ORIGINAL shows the picture untinted and unpatterned (photo or the owner's
   own, cover-cropped at its focus), a tap flips it (coin turn) to SOURCE, the picture's colours as noise glyphs.
-  No readable picture (designs, black hole, backdrop off): code only, in `--brand`. Hidden while the egg plays.
+  Hidden while the egg plays. 2529292: no how-to hint (owner). 923c9dd (owner, from the iPhone): the dome's rim bends
+  the page under it on every browser - Chromium with a Glisse pane on the backdrop (bezel 0.26 of the width, thickness
+  0.34, refraction 2.2), elsewhere `loupe-copy.ts`: a live clone of the hero section under the dome (attributes
+  followed, CSS animations set to their originals' time, canvases such as the worker's ASCII pattern repainted every
+  200 ms) bent by an SVG filter made from Glisse's optics, with an RGB split. The lens has no pane (sharp; the owner's
+  phone runs `data-literal-blur`, whose 3 px blur on every `.lg-glass` had clouded it; `.loupe-bend` is excluded).
+  Drawn designs are the loupe's picture (`svgOf(..., 2)`, via PatternArt's `onSource` under a pattern), glyphs are as
+  bright as the picture under them (none over dark or empty). No source (motion design, backdrop off): no loupe.
+  Check Safari in Playwright WebKit (`webkit-2370/pw_run.sh`), or Chromium with a Safari user agent.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
