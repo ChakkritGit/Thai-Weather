@@ -446,6 +446,15 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   header's copy rests (`copy.rest(true)`) off the art instead of being rebuilt, and finds the hero with
   `!into.contains(el)` (the header comes first in the DOM, so a plain `querySelector('[data-art]')` finds its copy).
   Scroll entrances (`motion/reveal.tsx`) start 25% of a screen ahead: before, every card arrived at opacity 0.
+- 2026-12-08, 7b8dae0 (owner: bend everything, not only the hero): outside Chromium the settled capsule bends a copy
+  of the whole page (`copyUnder(document.body, '[data-site-header], .header-copy, .header-copy-defs, .loupe-copy',
+  host)`), with Chromium's 3px blur and `--header-tint`. The copy follows mutations node by node (no rebuilds), drops
+  fixed elements, scripts and styles, holds a box for the sticky header, stops videos/iframes from loading, renames
+  SVG ids, matches inner scroll and stuck sticky elements, paints canvases on `canvasChanged` once under the glass
+  (tag orb, pattern, loupe lens). Its shell copies the parent's inherited look, line-height as a ratio (px made the copy
+  drift). The host is the body's LAST child (`.header-copy`, fixed, z-49, inert): inside the header it came first in
+  the DOM and `querySelector('footer')` found the copy. Made at idle after the splash; resting = laid out but hidden
+  with animations paused. Tests: select the page's own nodes with `#main ...` or `.first()` (copies duplicate them).
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
