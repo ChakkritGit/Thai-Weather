@@ -8,6 +8,10 @@
 #   undici and brace-expansion): image scans of 2026-10-25 and 2026-12-03, owner's requests.
 # - No node-tar: 7.5.22 has 16 HIGH (2026-12-03 scan; most fixed only in 8.x) and only sqlite3's install
 #   script (deps/extract.js) requires it, never the running API.
+# - No compiler toolchain (gcc, g++, make, libc6-dev, linux-libc-dev): jc21 ships it so a DNS-challenge certbot
+#   plugin can build C extensions at `pip install` time. Every certificate here uses webroot (HTTP-01), and the
+#   kernel headers alone carried 128 HIGH + 2 CRITICAL in the 2026-12-08 scan, more after each Debian kernel
+#   update. If a DNS plugin is ever needed, check it installs from wheels, or drop this purge.
 FROM node:22.23.5-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 AS packages
 # the published tarballs, unchanged; patch-node-modules.mjs puts them in place and checks their dependencies
 WORKDIR /pkgs
@@ -17,8 +21,10 @@ FROM jc21/nginx-proxy-manager@sha256:04a9d0835560b9719ab577275f84fe1f713298a1c1e
 # nodejs is held at the image's 26.13.1 (the 2026-11-10 security release): apt would otherwise take whatever
 # NodeSource published last. Bump DEBIAN_UPDATES when a scan reports a new Debian fix, so the cached upgrade
 # layer runs again.
-ARG DEBIAN_UPDATES=2026-12-03
+ARG DEBIAN_UPDATES=2026-12-08
 RUN echo "Debian updates as of $DEBIAN_UPDATES" && apt-mark hold nodejs >/dev/null \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y purge --auto-remove gcc g++ make cpp libc6-dev linux-libc-dev \
+ && ! dpkg -l linux-libc-dev libc6-dev gcc g++ make 2>/dev/null | grep -q '^ii' \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \
