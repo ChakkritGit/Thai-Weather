@@ -412,6 +412,19 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   smoothing passes; its sweep runs between the last rays that meet each tip (`tip()`), so the ends follow the
   terminals' cuts. `markC` samples its outer and inner edges as separate paths by length (`along()`); the old
   pushed-out centre line doubled back at the inner corners (ticks mid-morph). Tracing costs ~5-14 ms once.
+- 2026-12-08, headline (owner): Thai "บันทึกงานสร้างซอฟต์แวร์" (5844adf), English "Notes from building software.",
+  Japanese "ソフトウェア制作ノート" (0183edc). b29d736: each `introTitle` sets its lines with "\n" (block spans; the
+  opening's scramble walks text nodes, so they survive), and the hero grid has one column while `SHOW_TAG_ORB` is off
+  (the empty second column capped the headline at 515 px: 3-4 lines on wide screens, Japanese broken inside words).
+  Two lines from 390 to 1920 px, English on a phone three. Locally `/` (Thai) loops on 307s; check Thai live.
+- 2026-12-08, 32faa0d (owner): articles and projects open with a breadcrumb (`components/content/breadcrumbs.tsx`:
+  Home / Blog or Projects / title, the title `aria-current` and truncated, plus BreadcrumbList JSON-LD) in place of
+  the "Back to" link (`common.backTo` removed, `common.breadcrumb` names the nav). The local build has no posts; checked live.
+- 2026-12-08, 8bfa788 (owner, after creaml4tt3.me in the Thai webring): `components/home/loupe.tsx`, a loupe dragged
+  over the hero (glass dome, black ring with an engraved rim, styles in globals.css under "The hero's loupe"). Lens
+  `HOLE` 0.58 of its width, `ZOOM` 1.5: ORIGINAL shows the picture untinted and unpatterned (photo or the owner's
+  own, cover-cropped at its focus), a tap flips it (coin turn) to SOURCE, the picture's colours as noise glyphs.
+  No readable picture (designs, black hole, backdrop off): code only, in `--brand`. Hidden while the egg plays.
 - Testing locally: `next start` on 127.0.0.1 redirects `/th` and a Thai `/` in a loop, because the locale rewrite
   targets `localhost`. Live is fine. Test on `/en`.
 
