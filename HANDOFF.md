@@ -555,10 +555,15 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   Firefox 162 for exactly 10 s, again and again (1x and 2x, both themes; a still mouse and other pages were fine).
   The stir calls `canvasChanged`, and the loupe's copy (`copyUnder`) then `drawImage`s the hero canvas, which had been
   handed to the pattern worker (`transferControlToOffscreen`): Firefox holds the page until the worker's frame comes,
-  and here that wait ended only at 10 s. `copiesReadWorkerCanvases()` (glass-copy.ts) is false in Firefox, so
-  `paintWorker()` returns null there and the pattern is drawn on the page (the existing no-OffscreenCanvas path): no
-  frame over 50 ms with the stir, a loupe drag and a scroll. Chromium and WebKit still use the worker. The owner's
-  earlier Firefox "black page" was probably the same freeze. How it was found: a BiDi preload script that wraps
+  and here that wait ended only at 10 s. a7b2041 drew the pattern on the page in Firefox; 564c41c (owner: "but the
+  loupe drags sluggishly now?") keeps the worker there too: `copiesReadWorkerCanvases()` (glass-copy.ts) is false in
+  Firefox, and the copy asks the worker for a picture instead (`pictureOf` / `pictureFrom`, the worker's `picture`
+  message: createImageBitmap there, sent over, one request in flight per canvas). Loupe drag in Firefox at 144 Hz
+  (`layout.frame_rate`): page drawing 104 fps (38% of frames late), worker + pictures 139 fps (3%), no stir 144; at
+  2x 60 Hz one late frame in 751. Chromium and WebKit read the canvas as before. The owner's earlier Firefox "black
+  page" was probably the same freeze. 564c41c also moved the HUMAN gene to the hero's top-right corner (owner's ask):
+  the lens stopped there by the edges (`edge()` = 0.3 x its width) is centred on the axis at H. How it was found: a
+  BiDi preload script that wraps
   listeners, rAF, timers and observers and records any call over 50 ms with where it was registered
   (scratchpad `ff-trace-preload.js`; a call that never returns stays in `__open`); `ff-hang.mjs` runs the copy with
   extra prefs (`layout.css.devPixelsPerPx`, `layout.css.prefers-color-scheme.content-override`) and mouse input.
