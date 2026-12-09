@@ -717,7 +717,7 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   mirrored `open`, and that clone took Escape, so on the live site Escape left the chat open in desktop Safari and
   Firefox. Scrolly is a square of the accent's glass (50 to 68% tint, glints, a 16 px bend band): Glisse bends in
   Chromium, Safari and Firefox get a page copy at z 29 under the button (`usePanelCopy(panel, on, z)`), made 1.5 s
-  after he comes; solid where glass cannot be. The chat console is bent glass from 640 px up (62% paper, 8 px blur,
+  after it appears; solid where glass cannot be. The chat console is bent glass from 640 px up (62% paper, 8 px blur,
   48 px bend band), its copy laid once it has opened (400 ms), over a lighter dim (0.22, dark 0.38: under the full
   dim the glass read as a grey slab); a phone's full-screen sheet stays solid. Firefox frame times: a local
   `next start` drops more frames than the live site whatever the build (1fbc2e9 built in a worktree and served here:
