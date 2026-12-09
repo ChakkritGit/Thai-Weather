@@ -481,6 +481,23 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   rim's colours; the label reads HUMAN while the lens is over it (`geneAt` in loupe.tsx).
 - 2026-12-09, e4396f6 (owner): the logo (`.logo-mark`) turns from a square to a circle as the capsule floats
   (350 ms), concentric with its round ends; a festival ornament moves 3 px in onto its shoulder.
+- 2026-12-09, 3af049c (owner: "on the phone the loupe drags sluggishly, the switch is not smooth"): the `drawn()`
+  rim of 4587aec is gone. Measured as CPU of the page's GPU process (WebKit filters run there, so rAF timing in the
+  page shows nothing on a Mac): at an iPhone's 3x in Lockdown it took 109% of a core while dragging and 30% at rest,
+  because the hero's kenburns zoom also ran in the copy and re-ran the filter every frame (no filter: 15% / 1%).
+  Now WebKit gets `beside()`: Glisse's field PNG (`fieldOf`, as Firefox's feImage) as an `<img data-glass-map>` right
+  of the disc inside the bent layer, region objectBoundingBox 0 0 2 1, filter = feOffset(dx = -width) +
+  feDisplacementMap, both limited to the disc's box; the filter is set once the picture has decoded. 38% while
+  dragging, the exact Glisse field; checked with the loupe at all four screen edges (a map off screen still works).
+  `copyUnder` pauses the copy's CSS animations (`twin.pause()`) and sets them to the originals' time when the copy
+  moves and every 250 ms, only when it changed (`held`, `retime`, `clock`; class changes re-sync): 3% at rest. The
+  switch's blur-fade itself costs 4% (blur or not). Probe tools: `_setOverrideDeviceScaleFactor:` for 3x, a `mark`
+  message handler reading `proc_pidinfo` of `_webProcessIdentifier` and the pool's `_gpuProcessIdentifier`, and a
+  fixed `Math.random` (the hero picks a random picture) to compare runs.
+- 2026-12-09, e06f713: on the live ASCII hero the drag still cost 120%: WebKit filtered the whole hero-sized copy
+  every frame (a plain gradient stand-in cost the same; the local photo hero happened to be cheap). `contain: paint`
+  on the disc (`.loupe-copy > span > span`) keeps the filter to it: 43% live, 40% for the stand-in, 20% with no
+  filter. Measure on the live site too: the local build has no database, so its hero art differs.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
