@@ -47,7 +47,9 @@ Updated 2026-10-29 (Bangkok) by Codex, for the next agent. Read this file and
 | nginx. / portainer.chakkritton.com | Nginx Proxy Manager / Portainer admin | images | VPS |
 
 Also on Cloudflare: Worker `mr-worldwide` (Scrolly AI, Workers AI), Worker `dock-ai` (Dock chat's model, Workers AI,
-route `docker.chakkritton.com/ai/*`, code `deploy/dock-ai-worker/`), DNS (all proxied, SSL Full strict,
+route `docker.chakkritton.com/ai/*`, code `deploy/dock-ai-worker/`), Worker `portfolio-visitor-geo` (route
+`chakkritton.com/api/weather*`, code `deploy/visitor-geo-worker/`: the reader's approximate place for the portfolio header's
+weather, as `x-geo-lat/lon`), DNS (all proxied, SSL Full strict,
 Origin CA cert in NPM), **Email Routing** on chakkritton.com (only used by the status Worker to e-mail the
 owner when the VPS is unreachable). **Bot Fight Mode and JS detections are OFF** (owner's decision,
 2026-10-16): their injected `/cdn-cgi/challenge-platform` script used a deprecated API and cost ~0.5 s of
@@ -307,7 +309,8 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   (Spent/Cost, the Whiteboard's pinch, "more" menu and Share), the studio's Home backdrop card, the glass edges,
   CalorieFlow's bar that turns with the backdrop (its fade, and the tab change of 9c20308), Dock's chat with the LLM.
 - Spent/Cost's new settings list signed in (the notifications row should read this device's state), and the
-  portfolio's capsule header on the iPhone (frosted glass there by design: no page bending outside Chromium).
+  portfolio's capsule header on the iPhone (frosted glass on phones and tablets by design; desktop Safari and
+  Firefox bend a copy of the page since 090fdab).
 - Drive Music's pill and player card over a dark cover on the iPhone (the same flip as CalorieFlow's bar; not asked
   separately).
 - Dock's chat with tools (2026-11-20): questions such as "how was the server over the last 24 hours", "check
@@ -533,7 +536,8 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     on about one HTML response in ten it adds `content-security-policy-report-only: script-src 'unsafe-inline'
     'unsafe-eval'; connect-src 'none'; report-uri https://csp-reporting.cloudflare.com/...`, so every script and
     fetch of that visit is reported (nothing is blocked) and Chrome lists each as an issue. Turning it off is a
-    Cloudflare security setting: asked the owner (2026-12-09). Catch it with `lighthouse -G` in a loop and the
+    Cloudflare security setting: asked the owner (2026-12-09), who asked whether it must go: it need not (it blocks
+    nothing; only Lighthouse's Best Practices drops to 96 on the runs that get it), so it stays on unless asked. Catch it with `lighthouse -G` in a loop and the
     artifacts' `InspectorIssues.contentSecurityPolicyIssue` (isReportOnly, violatedDirective); curl did not get the
     header in 40 tries. `/_next/image` answers carry Next's own `script-src 'none'; sandbox` CSP: unrelated.
   - Live Lighthouse (mobile, 2 runs a page against 1 before): Accessibility 98 -> 100 on every page; heading order,
@@ -567,6 +571,79 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   listeners, rAF, timers and observers and records any call over 50 ms with where it was registered
   (scratchpad `ff-trace-preload.js`; a call that never returns stays in `__open`); `ff-hang.mjs` runs the copy with
   extra prefs (`layout.css.devPixelsPerPx`, `layout.css.prefers-color-scheme.content-override`) and mouse input.
+- 2026-12-09, 090fdab (owner: "the navbar bent in Safari and Firefox on desktop only, frosted elsewhere"; Chromium
+  left as it is): the header copy is back (`components/layout/header-copy.ts`, page mode and `.glass-page` in
+  `glass-copy.ts`, the loupe's and tag orb's `canvasChanged`, `data-site-header`), only where
+  `(hover: hover) and (pointer: fine)` matches and not on an iPad passing for a Mac (`Macintosh` with
+  `maxTouchPoints > 1`); phones and tablets keep `data-no-bend`'s frost. Built as the loupe's now: `.header-copy`
+  (fixed window of the capsule's shape, z-49) > div (the filter, own layer; WebKit's map img lies right of the shape
+  in it) > div (opaque `--paper`, `contain: paint`, the copy's host): paint containment keeps the filter to the
+  capsule (the page-sized filtered copy was the cost in e2f7455's time). A ResizeObserver on the body resizes the
+  copy. Local build: Firefox 162 at 2x and 144 Hz scrolls at 142 fps with the copy (144 without); desktop WKWebView
+  at 2x keeps its frame times but one 30-40 ms frame when the copy first shows (55-70 ms in Lockdown Mode). Older and
+  not the copy's: in Lockdown Mode a 240-265 ms frame about 0.3 s after the capsule settles, with or without the
+  copy: Glisse's `fit()` makes its rim maps in JavaScript, which runs without JIT there.
+- 2026-12-09, 1ce6922 (owner: "the HUMAN egg is too close to the right"): the loupe's `edge()` is 0.6 of its width
+  (was 0.3): the whole dome stays in the hero on every side, and the gene, placed where the lens stops in the top-right
+  corner, moves in with it (137 px from the right edge at 1440 px, was 68, where the screen's edge cut the dome off).
+- 2026-12-09, b8df14b and 284260a (Firefox: stirring the hero under the bent capsule cost frames): b8df14b sends
+  pictures in parts (`Part`, shares of the canvas's box; the worker's `picture` crops with `createImageBitmap(canvas,
+  x, y, w, h)` and says what it took; the copy asks for the part under the glass +-16 px while a canvas moves). That
+  alone moved 125 to 130 fps: the cost was the glass's filter running again on every repaint of the copy (repaints
+  without the filter 142 fps, the filter without repaints 143, both 130). 284260a: `canvasChanged(canvas, moving,
+  part)` says where a canvas changes; the hero sends its wake's reach round the stick's path (`WAKE_REACH`,
+  hero-wake.ts: 44 + 70 + 12 px), and a copy repaints only when a live change reaches its glass. Live, Firefox 162 at 2x and 144 Hz (`ff-stir-hdr.mjs`, three
+  2.4 s circles of the pointer): circling well below the capsule (`CY=0.62 RY=0.12`) 143-144 fps with the copy, as
+  without it (160 pictures asked); circling up to the capsule's lower edge, the wake under the glass, 130-133 fps against
+  143-144 without the copy (318 pictures): what remains is the glass showing a wake that moves under it.
+- 2026-12-09, 9698f1e (owner: "sometimes the spring animation is gone"): in WebKit the outline's switch, pressed soon
+  after the page came up, changed at once: Motion's layout features (`MotionMax`, their own chunk after hydration) had
+  not arrived. `whenMorphs()` (lazy-motion.tsx) waits for them and two frames, at most 500 ms, then runs the change.
+  `ol-spring.mjs` (scratchpad) presses the switch in a reader's places and flags a change with no widths between
+  (`SLOW`/`CHUNK` hold the chunk back).
+- 2026-12-09, f8e2244 (owner: a switch on an article's outline between the text and Medium's lines, with the résumé
+  button's morph; text size and face as a floating bar at the bottom centre): the desktop rail
+  (`table-of-contents.tsx`) folds into a line per heading (20/14/10 px by level, read ones darker, the current one
+  in brand, no frame or ground, the owner's follow-ups; a heading beside its line on hover or focus). The card morphs
+  on `MORPH` (layout through `MotionMax`), its frame and ground fade, the new look fades in after 0.1 s. The old look
+  leaves at once: popLayout's style tag, when removed, made WebKit restyle and lay out the whole page (a 130 ms frame
+  mid-morph, 80 ms without the header copy). The choice is `localStorage['reading-outline']`; `ReadingPrefsScript`
+  sets `data-outline-lines` before paint and globals.css hides the server's text outline until the page has taken
+  over (`data-armed`). `ReadingBar` (reading-prefs.tsx): a frosted capsule fixed at the bottom centre on `lg`, away
+  while the footer is in view; phones keep the cards. Morph checked live in Chromium, WebKit and the Firefox copy.
+- 2026-12-09, 05c4a45 (owner: most edges are square; a setting to round them): a Corners card in the studio's home tab
+  (`corner-card.tsx`), a slider 0-24 px by 2: the studio follows it at once, the value is saved 600 ms after it rests
+  (`site.corner`, `selectCorner`, every page revalidated) and the layout sets `--corner` on <html> when it is not 0.
+  globals.css: the radius tokens are Tailwind's proportions of it (xl = 1x, lg 2/3, md 1/2), the `sticker` utilities
+  take it (sm 2/3, lg 4/3), outlined pills 2x; plain bordered boxes got radius classes; the about page's grids have a
+  frame of their own (cells a pixel under it). At 0 nothing changes. Not tried in the studio itself (it needs the
+  owner's sign-in); local pictures at 12 px looked of a piece.
+- 2026-12-09, 649c916, e947292 and b5d9470 (owner: art in the footer, squares like GitHub's graph whose levels follow
+  the pointer's distance, the text overlapping them a little with a shadow, no line above it; the webring icon in the
+  icons' ink; in the capsule the icons sat too far from the right end): `footer-grid.tsx`, a canvas band (12 px squares, 7 rows; levels
+  by distance within 80 px; the squares left behind settle a level per 200 ms, at once with reduced motion; noise
+  levels under it, new each visit; colours read back from CSS: the accent as its `color`, `--surface-2` as its border
+  colour; rounds with `--corner`; tells the header copy). It lies behind the footer's first lines (content from 76 px
+  down it), `.footer-shade` fades its lower rows into the paper and `.footer-over` gives the text halos of it. The
+  webring mark is the ring's own two paths (webring.black.svg and .white.svg are them in one colour) in
+  `currentColor`. Header: 03b4d6d replaced e947292's way (the nav stretched to the capsule, whose width it chased while
+  the capsule still moved: the mark ran 52 px out and back at 1440 px, the owner's "it bounces"): the capsule closes in
+  to 8 px from the content (`max-width: calc(69rem + 16px)`), and from 72rem up the nav's padding is
+  `max(8px, min(1.5rem, (100% - 69rem) / 2))`, untransitioned, so the content does not move at all; narrower it eases to
+  8 px (1-4 px of movement, one way). `morph-track.mjs` (scratchpad) logs the edges per frame both ways.
+- 2026-12-09, 3052904 (owner: weather on the portfolio from this site's API, the place from the reader's connection
+  unless they share theirs, icons like a set of frosted-glass clouds they sent): a chip on the header bar before the
+  search (icon + temperature), a card of the sky on a click (place and how it was found, feels like, high/low, rain
+  chance, PM2.5, "Use my location", a link here, the credit `/forecast` asks for). WebProfile:
+  `app/api/weather/route.ts` asks `/api/v1/forecast` at `http://thai-weather-web:3000` (the web container on the
+  `proxy` network; its rewrite reaches the API with no `X-Real-IP`, so no per-IP quota), the public site when that
+  does not resolve (a laptop); 10 min fetch cache per place; `?lat&lon` (device, 0.01 deg) > `x-geo-lat/lon`
+  (connection, 0.05 deg, from the Worker) > Bangkok, also for a place off the 2.2 km grid (5.5-20.5 N, 97.3-105.7 E;
+  points over the border inside it get their own weather, with no province name). `components/weather/`:
+  `weather-icon.tsx` (ten conditions, day/night, glass = `currentColor` gradients), `weather-chip.tsx`
+  (asks when idle, keeps its room until then, re-asks the device only while the permission is already granted,
+  `localStorage['weather-device']`). The Worker (`deploy/visitor-geo-worker/`) only sets the two headers from
+  `request.cf` on that path: chosen over Cloudflare's zone-wide "visitor location headers" so the other apps get none.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots

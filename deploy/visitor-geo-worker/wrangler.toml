@@ -1,0 +1,7 @@
+# In front of the portfolio's weather route only: passes it the reader's approximate place (worker.ts).
+# Deploy: cd deploy/visitor-geo-worker && npx -y wrangler@4.144.0 deploy
+name = "portfolio-visitor-geo"
+main = "worker.ts"
+compatibility_date = "2026-09-01"
+workers_dev = false
+routes = [{ pattern = "chakkritton.com/api/weather*", zone_name = "chakkritton.com" }]
