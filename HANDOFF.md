@@ -660,6 +660,10 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   copies inside sway back, so only the bend moves. No filters; transforms and opacity; still for reduced motion.
   Same in Chromium, WebKit and Firefox; Chromium 60 fps open, about 1.2 ms main thread a frame. The local lab page
   (`lab-keep/zz-weather-lab`, never committed) shows every condition by day and night.
+  e3ba4ff (owner: the "Use my location" button was not pretty): a full-width action in the accent's soft tint, the
+  way back quiet grey. It also found the site's `Permissions-Policy: geolocation=()` (next.config.ts, since 3a53a94),
+  which refused every press on the live site: now `geolocation=(self)`. Test the press in Playwright with the context's
+  `geolocation` and `permissions: ['geolocation']` from the start (`wx-button.mjs` in the scratchpad).
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
