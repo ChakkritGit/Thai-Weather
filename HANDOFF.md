@@ -672,6 +672,24 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   4.5:1 or more. The card's parts fade by `--wx-fade` and the card's own opacity stays 1: a faded ancestor is a
   backdrop root. Only Chromium screenshots draw backdrop blur (not Playwright WebKit, headless Firefox or WKWebView
   snapshots), so Safari/Firefox frost cannot be checked by picture.
+  7692441 (owner: open and close it as a Mac minimizes a window; the clouds did not move smoothly; no warm paper in
+  the white; why white in the middle; why it bends only at the edge): `genie.ts` draws the card as slices of 20 rows,
+  each a copy of it on its trapezoid in a funnel down from the chip (a projective `matrix3d`), meeting on whole device
+  pixels (rows drawn twice showed as light seams through glass); 500 ms each way, turned back midway; a fade for
+  reduced motion. Under the slices the glass's view of the page stays where the card stood, cut to the funnel:
+  Chromium a layer with the pane's backdrop blur and bend, Safari/Firefox the page copy's window (z 47, the slices at
+  48). The copies' animations are off; they take the card's current animated values, read once and set before they
+  enter the page (reading each copy's animations restyled the page every time: 125 ms in Chromium). First frame:
+  Chromium ~10 ms, Playwright WebKit ~75-90 ms (the 20 copies' ~1800 nodes are ~40 ms of it; only building the slices
+  before the click would cut more). The glass is warm paper: 60% paper tint, 8 px blur, a 56 px bend band, no frost
+  (text 4.93:1 light, 4.98:1 dark). The picture is HTML layers swaying by transform on the compositor
+  (`weather-hero.tsx`; `.wxh-pane { overflow: hidden }`, as Firefox fits an objectBoundingBox clip to the overflow
+  box). In Safari/Firefox the copy's window carries the blur (a CSS filter, on the compositor) and the lens filter only
+  the bend, and the pane blurs nothing: a backdrop blur ran again every frame the clouds moved (Firefox lost a third
+  of its frames). The copy is made once the card is at rest (copying the page cost WebKit up to 0.3 s at the start),
+  so on the way out the glass is the bare tint and the blur fades in as it lands. Playwright WebKit screenshots
+  flatten 3D transforms (the genie looks striped there; its boxes are right): Safari's genie needs the owner's eye.
+  Headless Firefox renders in software, so its genie frame counts are pessimistic.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
