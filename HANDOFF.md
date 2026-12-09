@@ -690,6 +690,22 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   so on the way out the glass is the bare tint and the blur fades in as it lands. Playwright WebKit screenshots
   flatten 3D transforms (the genie looks striped there; its boxes are right): Safari's genie needs the owner's eye.
   Headless Firefox renders in software, so its genie frame counts are pessimistic.
+  0c22d4a (2026-12-10, owner: the weather after the theme's button; the capsule's left and right padding equal to its
+  top and bottom, as before; the card showed at the top left while opening; a shadow blinked while closing): the chip
+  is the bar's last item (before the phone menu's button). In the capsule the nav's padding eases (with `--morph`) to
+  10 px at the mark and 6 px at the last button, their top and bottom insets, as e947292 had; the nav keeps its own
+  width (never stretched: that was the bounce), so its ends move one way, 14 px at most (`morph-track.mjs`). Genie
+  fixes: the copies carried `visibility: visible`, which beat their slices' hidden, so slices not yet out of the chip
+  showed at the page's top left (seen only scrolled, where no bar covers that corner); and back in the chip the page
+  copy is hidden until React drops it (WebKit showed it one frame as a blurred card: `close-flash.mjs`).
+  1fbc2e9 (owner: the language button's list as a genie with bent glass too): the card's machinery is shared in
+  `components/panel/` (`use-panel.ts` the states, genie or fade, glass and copy; `genie.ts`; `panel-copy.ts`;
+  `glass.ts`), CSS `.glass-panel`/`.panel-glass`/`.panel-copy`/`.genie`/`[data-genie]`, the weather card keeping its
+  own colours (its computed look unchanged, 126 values). A genie's copies keep the panel's classes; a picture to drop
+  from far slices is marked `data-genie-art`; each copy has its own window and lens id (two panels can overlap in
+  time). The list hangs 12 px from the bar's foot like the card, closes on Escape from anywhere (Safari does not focus
+  a clicked button), text 5.6:1 or more; in the phone menu it still opens in the flow, plain, at once. Locally
+  `--corner` is 0 (the studio's setting is read on the server), so compare looks with the live site's 12 px in mind.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
