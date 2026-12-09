@@ -551,6 +551,17 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   en_US on /ja; blog list: no hreflang at all, /ja/blog canonical /en/blog). The layout now uses
   `languageAlternates('/')` and `ogLocale()`, the blog list keeps buildMetadata's alternates. `/` serves Thai to a
   request without Accept-Language (Googlebot) and sends English browsers to /en with a 307.
+- 2026-12-09, a7b2041 (owner: "only in Firefox, it opens and hangs"): moving the mouse over the home hero froze
+  Firefox 162 for exactly 10 s, again and again (1x and 2x, both themes; a still mouse and other pages were fine).
+  The stir calls `canvasChanged`, and the loupe's copy (`copyUnder`) then `drawImage`s the hero canvas, which had been
+  handed to the pattern worker (`transferControlToOffscreen`): Firefox holds the page until the worker's frame comes,
+  and here that wait ended only at 10 s. `copiesReadWorkerCanvases()` (glass-copy.ts) is false in Firefox, so
+  `paintWorker()` returns null there and the pattern is drawn on the page (the existing no-OffscreenCanvas path): no
+  frame over 50 ms with the stir, a loupe drag and a scroll. Chromium and WebKit still use the worker. The owner's
+  earlier Firefox "black page" was probably the same freeze. How it was found: a BiDi preload script that wraps
+  listeners, rAF, timers and observers and records any call over 50 ms with where it was registered
+  (scratchpad `ff-trace-preload.js`; a call that never returns stays in `__open`); `ff-hang.mjs` runs the copy with
+  extra prefs (`layout.css.devPixelsPerPx`, `layout.css.prefers-color-scheme.content-override`) and mouse input.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
