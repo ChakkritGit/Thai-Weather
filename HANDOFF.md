@@ -649,13 +649,17 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   (asks when idle, keeps its room until then, re-asks the device only while the permission is already granted,
   `localStorage['weather-device']`). The Worker (`deploy/visitor-geo-worker/`) only sets the two headers from
   `request.cf` on that path: chosen over Cloudflare's zone-wide "visitor location headers" so the other apps get none.
-  54c6933 (owner: no motion opening or closing, a still picture, too close to the bar): the card springs open from
-  under the chip (Motion, origin at the chip's middle measured on mount) and drops away in 0.16 s; its sky moves
-  (`weather-sky.tsx` from `sceneOf` in lib/weather.ts: sun glare and rays, stars in three twinkling sets and a falling
-  one, clouds drifting as two 440 px strips, rain tiles in two depths at the icons' slant, a double flicker of lightning
-  every 7 s, mist), each layer only moving or fading, still for reduced motion; it hangs 12 px under the bar's foot
-  (the chip's box runs the bar's height). Text contrast checked over every sky at 8 moments (`sky-contrast.mjs`, the
-  90th percentile pixel under each line): no lower than the still design; the forecast link is on a dark chip.
+  54c6933 (owner: no motion opening or closing, too close to the bar): the card springs open from under the chip
+  (Motion, origin at the chip's middle measured on mount) and drops away in 0.16 s, 12 px under the bar's foot (the
+  chip's box runs the bar's height). 29a27ab (owner: the moving dark sky was not pretty or real; a clean white card,
+  clouds of glass that bends): `.wx-card` is white (the dark theme's surface in dark) with the weather's colour faint
+  in its top corner; `weather-hero.tsx` beside the temperature draws the sun or moon, a colour wash, rain, a bolt,
+  stars, mist under clouds of clear glass. The bend is drawn, not filtered (see the SVG-filter notes: WebKit draws no
+  displacement map in a filter, Firefox none from the page's pixels): inside a cloud's outline the scene again 1.18x
+  about its middle, along the rim 0.7x (a three-step mask) so the outside wraps into the edge; the clouds sway and the
+  copies inside sway back, so only the bend moves. No filters; transforms and opacity; still for reduced motion.
+  Same in Chromium, WebKit and Firefox; Chromium 60 fps open, about 1.2 ms main thread a frame. The local lab page
+  (`lab-keep/zz-weather-lab`, never committed) shows every condition by day and night.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
