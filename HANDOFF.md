@@ -617,7 +617,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   globals.css: the radius tokens are Tailwind's proportions of it (xl = 1x, lg 2/3, md 1/2), the `sticker` utilities
   take it (sm 2/3, lg 4/3), outlined pills 2x; plain bordered boxes got radius classes; the about page's grids have a
   frame of their own (cells a pixel under it). At 0 nothing changes. Not tried in the studio itself (it needs the
-  owner's sign-in); local pictures at 12 px looked of a piece.
+  owner's sign-in); local pictures at 12 px looked of a piece. 54c6933 redid the card (owner: not pretty): the value
+  large, a `.studio-range` slider whose knob rounds with the value (`--knob`, `--rail`, `--fill` set inline; Firefox
+  fills with `::-moz-range-progress`) over a tick per step, five set looks (0/6/12/18/24, `.corner-glyph` draws the
+  corner at true size) and a sample card at the value (`.corner-sample-art`); `cornerPreset_*`, `cornerSample*` in
+  the `studio` messages. Checked in a local lab page (not committed).
 - 2026-12-09, 649c916, e947292 and b5d9470 (owner: art in the footer, squares like GitHub's graph whose levels follow
   the pointer's distance, the text overlapping them a little with a shadow, no line above it; the webring icon in the
   icons' ink; in the capsule the icons sat too far from the right end): `footer-grid.tsx`, a canvas band (12 px squares, 7 rows; levels
@@ -627,10 +631,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   down it), `.footer-shade` fades its lower rows into the paper and `.footer-over` gives the text halos of it. The
   webring mark is the ring's own two paths (webring.black.svg and .white.svg are them in one colour) in
   `currentColor`. Header: 03b4d6d replaced e947292's way (the nav stretched to the capsule, whose width it chased while
-  the capsule still moved: the mark ran 52 px out and back at 1440 px, the owner's "it bounces"): the capsule closes in
-  to 8 px from the content (`max-width: calc(69rem + 16px)`), and from 72rem up the nav's padding is
-  `max(8px, min(1.5rem, (100% - 69rem) / 2))`, untransitioned, so the content does not move at all; narrower it eases to
-  8 px (1-4 px of movement, one way). `morph-track.mjs` (scratchpad) logs the edges per frame both ways.
+  the capsule still moved: the mark ran 52 px out and back at 1440 px, the owner's "it bounces"), and 54c6933 gave the
+  capsule a little more length (owner): it closes in on the page container (`max-width: 72rem`, the nav's own width),
+  the content 24 px from its ends (its own padding); the nav is never stretched or re-padded, so on a wide screen the
+  content does not move at all and narrower it comes in with the capsule's ends, one way. `morph-track.mjs`
+  (scratchpad) logs the edges per frame both ways.
 - 2026-12-09, 3052904 (owner: weather on the portfolio from this site's API, the place from the reader's connection
   unless they share theirs, icons like a set of frosted-glass clouds they sent): a chip on the header bar before the
   search (icon + temperature), a card of the sky on a click (place and how it was found, feels like, high/low, rain
@@ -644,6 +649,13 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   (asks when idle, keeps its room until then, re-asks the device only while the permission is already granted,
   `localStorage['weather-device']`). The Worker (`deploy/visitor-geo-worker/`) only sets the two headers from
   `request.cf` on that path: chosen over Cloudflare's zone-wide "visitor location headers" so the other apps get none.
+  54c6933 (owner: no motion opening or closing, a still picture, too close to the bar): the card springs open from
+  under the chip (Motion, origin at the chip's middle measured on mount) and drops away in 0.16 s; its sky moves
+  (`weather-sky.tsx` from `sceneOf` in lib/weather.ts: sun glare and rays, stars in three twinkling sets and a falling
+  one, clouds drifting as two 440 px strips, rain tiles in two depths at the icons' slant, a double flicker of lightning
+  every 7 s, mist), each layer only moving or fading, still for reduced motion; it hangs 12 px under the bar's foot
+  (the chip's box runs the bar's height). Text contrast checked over every sky at 8 moments (`sky-contrast.mjs`, the
+  90th percentile pixel under each line): no lower than the still design; the forecast link is on a dark chip.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
