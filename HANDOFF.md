@@ -664,6 +664,14 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   way back quiet grey. It also found the site's `Permissions-Policy: geolocation=()` (next.config.ts, since 3a53a94),
   which refused every press on the live site: now `geolocation=(self)`. Test the press in Playwright with the context's
   `geolocation` and `permissions: ['geolocation']` from the start (`wx-button.mjs` in the scratchpad).
+  244d4c3 (owner: Chrome, Firefox and Safari take bent glass for the card; Firefox and Safari on a phone keep white):
+  `glassOf()` in weather-chip.tsx picks Chromium (Glisse's pane bends the backdrop, Android too), desktop Safari and
+  Firefox (`card-copy.ts`: a copy of the page under the card, built as `header-copy.ts` and in its classes so the two
+  copies skip each other, laid after the spring settles), else white (phones and tablets in those, reduced
+  transparency, no backdrop blur). A frost (80%, 16 px blur, masked in from a 12 px clear rim) keeps the text at
+  4.5:1 or more. The card's parts fade by `--wx-fade` and the card's own opacity stays 1: a faded ancestor is a
+  backdrop root. Only Chromium screenshots draw backdrop blur (not Playwright WebKit, headless Firefox or WKWebView
+  snapshots), so Safari/Firefox frost cannot be checked by picture.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
