@@ -706,6 +706,24 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   time). The list hangs 12 px from the bar's foot like the card, closes on Escape from anywhere (Safari does not focus
   a clicked button), text 5.6:1 or more; in the phone menu it still opens in the flow, plain, at once. Locally
   `--corner` is 0 (the studio's setting is read on the server), so compare looks with the live site's 12 px in mind.
+  ebfc518 (owner: the clouds frosted as before, not bent; in Firefox the card's edge did not bend and the page showed
+  through; Scrolly as tinted bent glass, and the chat too): each cloud holds a copy of the scene under a CSS blur in
+  `cqw` (`.wxh` is its own container, a picture unit is 0.5 cqw), 5.9 px in every engine, as the bar's weather icon.
+  The edge: a blurred page copy the panel's own size goes clear over its outer 3 sigma, so the page showed through
+  unbent (a magenta sheet under it showed 16% at the rim; now 1%). The copy's window reaches `ceil(3 * --lg-blur)`
+  past the panel (`--panel-copy-margin`) and `clip-path: inset(margin round radius)` cuts it back after the filter;
+  the lens map has the same neutral margin (`Lens.margin`) and the genie's funnel is shifted by it (`marginOf`). Page
+  copies never clone a `<dialog>` (`INERT`, glass-copy.ts): the capsule's copy held Scrolly's chat, opened by its
+  mirrored `open`, and that clone took Escape, so on the live site Escape left the chat open in desktop Safari and
+  Firefox. Scrolly is a square of the accent's glass (50 to 68% tint, glints, a 16 px bend band): Glisse bends in
+  Chromium, Safari and Firefox get a page copy at z 29 under the button (`usePanelCopy(panel, on, z)`), made 1.5 s
+  after he comes; solid where glass cannot be. The chat console is bent glass from 640 px up (62% paper, 8 px blur,
+  48 px bend band), its copy laid once it has opened (400 ms), over a lighter dim (0.22, dark 0.38: under the full
+  dim the glass read as a grey slab); a phone's full-screen sheet stays solid. Firefox frame times: a local
+  `next start` drops more frames than the live site whatever the build (1fbc2e9 built in a worktree and served here:
+  19-29 frames over 25 ms a scroll pass, this build 16-24, live 1-5), so compare builds on the same server
+  (`scroll-cost.mjs` with `WARM=1`). Refusing a chunk to leave a component out is no A/B: Scrolly's two chunks also
+  held four of the home page's sections.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
