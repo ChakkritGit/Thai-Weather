@@ -543,6 +543,14 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   - Bundle map: `npx next analyze --output --snapshot NAME` then `npx next analyze export --snapshot NAME > g.jsonl`
     (module, route, group, part records: which modules are in which chunk, sync or async). The project has no
     prettier config: `npx prettier` rewrote files in its own style (double quotes, semicolons); do not run it.
+- 2026-12-09, 2e4cbf9 (owner: "why no sitelinks like The Standard's under the Google result?"): sitelinks are
+  Google's choice (no markup or setting; the Search Console control went in 2016), shown when it has enough search
+  and click data on a site. The site already has what Google asks for: a `<nav>` of short labels, short distinct
+  titles, a 30-URL sitemap, the domain verified in Search Console (DNS TXT). Found on the way and fixed: the home's
+  hreflang and og:locale and the blog list's metadata dated from before Japanese (home: th and en only, og:locale
+  en_US on /ja; blog list: no hreflang at all, /ja/blog canonical /en/blog). The layout now uses
+  `languageAlternates('/')` and `ogLocale()`, the blog list keeps buildMetadata's alternates. `/` serves Thai to a
+  request without Accept-Language (Googlebot) and sends English browsers to /en with a 307.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
