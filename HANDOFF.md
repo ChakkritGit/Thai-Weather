@@ -498,6 +498,51 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   every frame (a plain gradient stand-in cost the same; the local photo hero happened to be cheap). `contain: paint`
   on the disc (`.loupe-copy > span > span`) keeps the filter to it: 43% live, 40% for the stand-in, 20% with no
   filter. Measure on the live site too: the local build has no database, so its hero art differs.
+- 2026-12-09, 280cdf7 (owner: the PageSpeed list; 6807443 before it carried only the typewriter's removal, a failed
+  `git add`, and autodeploy built the two together):
+  - Motion runs as `m` under LazyMotion (`components/motion/lazy-motion.tsx`): `MotionFeatures` (domAnimation) around
+    the site in `Providers`, `MotionMax` (domMax, its own chunk) around the morphing trigger and dialog. Import `m` as
+    `import * as m from 'motion/react-m'`: motion/react 13.1 binds `m` next to the full `motion`, which kept every
+    feature in the first script. Start-up motion 63 -> 49 KB gzipped on every page; the 16 KB layout chunk loads only
+    where a morphing dialog is (about, studio). A `MotionMax` that animated with domAnimation until domMax arrived
+    broke the morph (the trigger's projection, added later, never joined the layout tree): the résumé panel appeared
+    full size. Toasts have no `MotionMax`: Motion's features are global once loaded.
+  - The about page's stack marquee (`motion/marquee-row.tsx`) is a server component; each mark is drawn once into a
+    `<symbol>` sprite (`MarqueeMarks`) and the rows `<use>` it. tech-icons (24 KB gzipped) left the about page's
+    JavaScript, and with it the 31 KB the home page fetched when prefetching /about. `Typewriter` was unused: deleted.
+  - Client messages (`i18n/client-messages.tsx`): the layout's provider gets only `common, nav, search, footer,
+    assistant`; the home page adds `home`, about `home, meta, contact`, the studio `studio, toast, home`, its sign-in
+    page `studio`. A nested provider replaces messages (use-intl), so the shared ones come along; Flight dedupes the
+    shared objects. 16 KB per page -> 3.8 KB on most pages. A client component reading another namespace shows its
+    keys: add the namespace where it renders. `selectOpen` moved from studio to common (the blog's date filter).
+  - Loupe: `aria-label` starts with the ring's words ("ORIGINAL · 1.5× - Loupe: ..."), PageSpeed's label-in-name.
+  - Headings: card titles are h2 on /blog and /projects (`heading` prop, h3 elsewhere); article headings get `rank`
+    from `buildOutline` (h2 under the title, no level skipped going down; the writer's level stays the size;
+    `lib/toc.test.ts`).
+  - LCP pictures: the first card (`coverLoad(i)`: lcp, eager for the first row, lazy) and the article/project cover
+    load eagerly with `fetchPriority="high"`; Next 16 deprecated `priority`, and React preloads eager pictures.
+  - `/webring.svg` cached a month like /hero and /apps. App icons go through the optimiser (`sizes="44px"`; Next 16
+    needs `images.localPatterns` for their `?v=`): 508 B WebP at 96 px instead of a 9 KB PNG.
+  - Left as they are: the legacy-JavaScript flag is Next's own `polyfill-module` (1.4 KB, required unconditionally by
+    `client/app-globals.js` in 16.5; PageSpeed's 14 KiB is its own estimate). The CSS twice in each page is
+    `inlineCss`'s documented cost (a `<style>` plus the RSC payload); brotli keeps the second copy to ~4.6 KB, and an
+    A/B on the local build (3 runs) put first paint 110-280 ms later with a stylesheet link, LCP unchanged. On pages
+    other than home, the home page's own chunks still count as unused: the logo link prefetches it after load, so a
+    tap on it is instant.
+  - The CSP issue (Best Practices 96 now and then) is Cloudflare's client-side security (Page Shield script monitor):
+    on about one HTML response in ten it adds `content-security-policy-report-only: script-src 'unsafe-inline'
+    'unsafe-eval'; connect-src 'none'; report-uri https://csp-reporting.cloudflare.com/...`, so every script and
+    fetch of that visit is reported (nothing is blocked) and Chrome lists each as an issue. Turning it off is a
+    Cloudflare security setting: asked the owner (2026-12-09). Catch it with `lighthouse -G` in a loop and the
+    artifacts' `InspectorIssues.contentSecurityPolicyIssue` (isReportOnly, violatedDirective); curl did not get the
+    header in 40 tries. `/_next/image` answers carry Next's own `script-src 'none'; sandbox` CSP: unrelated.
+  - Live Lighthouse (mobile, 2 runs a page against 1 before): Accessibility 98 -> 100 on every page; heading order,
+    label-in-name, cache lifetime and LCP request discovery no longer flagged; unused JavaScript 75-88 -> 26 KiB on
+    home, 52 elsewhere. Performance moves 82-94 between two runs of the same build (simulated LCP 3.0-4.9 s against
+    0.2-0.4 s observed), so the score alone shows no change either way.
+  - Bundle map: `npx next analyze --output --snapshot NAME` then `npx next analyze export --snapshot NAME > g.jsonl`
+    (module, route, group, part records: which modules are in which chunk, sync or async). The project has no
+    prettier config: `npx prettier` rewrote files in its own style (double quotes, semicolons); do not run it.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
