@@ -762,6 +762,20 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   server's; making reads of a worker's canvas come back empty (`webring-shot.mjs` with `BLANKREAD=1`) gave the
   webring's disc. Now every copy also asks the worker for its picture (`pictureOf`, before only in Firefox) once the
   canvas is still: read at once while it changes, the worker's picture after.
+  6011c5c (owner: "why is this not bent glass like the navbar?", the article's text size and face bar at the bottom):
+  the bar takes the capsule's tint (`--header-tint`), 3 px blur and lens (bezel 20, thickness 34, refraction 1.5) on
+  Glisse's pane where the panels bend (`glassOf`): the backdrop in Chromium, a page copy (`usePanelCopy`, z 39) in
+  desktop Safari and Firefox, the old frost elsewhere (the pane is then a plain span). It fades its parts
+  (`--panel-fade`) as it rises in and steps down at the footer, never itself: a faded bar is a backdrop root, and the
+  pane blurred and bent nothing until the fade ended. Its edge is the pane's now, and every panel copy fades its lens
+  with its panel's `--panel-fade`. Through glass this clear the labels fell to 1:1 over pictures; a paper-tone halo
+  (text-shadow, a drop-shadow on the size steps) and `--ink-soft` for the quieter label keep 4.9:1 at the least, light
+  and dark, measured under the strokes (`bar-contrast2.mjs`: shots with the labels hidden but haloed, magenta without
+  halos, hidden without halos). Backings as the panels' text has frosted the whole middle of so small a bar. Lockdown's
+  literal 3 px blur no longer lands on the panes over a page copy (panels, Scrolly, this bar). Other checks:
+  `bar-fade.mjs`, `bar-timing.mjs` (the fade per frame), `bar-live.mjs` (`CONTRAST=1`; live on the llms.txt article:
+  bent in all three engines, 11.8:1 at the least over its text and code); a local article needs a lab page (never
+  committed), as the build has no database.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
