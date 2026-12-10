@@ -740,6 +740,15 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   (`see-through.mjs` with `EDGES=1`; `SEED=` pins the hero's random picture, `SHEET=transparent` tells page colour from
   leak). The local build has no database, so the home page has no most-read cards there: test that view on live with
   `CSS=` injected.
+  caa6642 (owner: a hovered card's picture took its colour back, the one under the glass did not): a page copy is
+  never under the pointer, so no `:hover` rule reached it. `glass-hover.ts` gives each `:hover` rule a twin right
+  after it with `[data-glass-hover]` for `:hover` (same layer, media and specificity; 50 rules in Firefox, 48 in
+  WebKit), and every copy marks the copies of what the pointer is over (`mouseover` on the document, so the navbar's,
+  the panels' and Scrolly's copies all follow). A rule with `:hover` inside `:not()` gets no twin (it would hold for a
+  hovered original too: the CRT fill's `:not(:hover)`), so such a look stays unhovered in a copy. Checks
+  (`hover-copy.mjs`, `FAKE=1` lays a duotone card for a local build; `twin-check.mjs` reads every element's look with
+  and without the twins, a card hovered: none differs but the hero's running Ken Burns zoom; Firefox scroll frames the
+  same with `VARIANT=notwin`).
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
