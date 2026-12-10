@@ -749,6 +749,19 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   (`hover-copy.mjs`, `FAKE=1` lays a duotone card for a local build; `twin-check.mjs` reads every element's look with
   and without the twins, a card hovered: none differs but the hero's running Ken Burns zoom; Firefox scroll frames the
   same with `VARIANT=notwin`).
+  b6c87d5 (owner, the webring's preview of the site: the loupe's glass not bent, Scrolly's corners not following the
+  studio): Scrolly's button, square and pane take `--radius-xl` (the quick-contact buttons' corner; Glisse and the page
+  copy read the pane's radius for the lens). The webring (webring.wonderful.software) shows a screenshot its fetcher
+  takes (wonderfulsoftware/webring `automation/site-fetcher`: Playwright 1.52's headless Chromium 136 on Linux, user
+  agent "webring.wonderful.software", 375 x 640, networkidle, then screenshots with animations disabled until two
+  match, 5 s at most), saved as `webring-site-screenshots/chakkritton.com_375w@2x.png` with `screenshotUpdatedAt` in
+  `webring-site-data/data.json`; its updater runs on pushes to that repo (lately about daily) and fetches a site again
+  once its data is 20 h old. With no "Chrome/" in that user agent the loupe takes the copy path, and the copy, reading
+  the canvas the pattern worker draws, got nothing there: an empty paper disc under the dome. The same capture on the
+  Mac (also the commit live then, with no GPU, no WebGL, a 6x slower CPU) always bent, so the empty read is that
+  server's; making reads of a worker's canvas come back empty (`webring-shot.mjs` with `BLANKREAD=1`) gave the
+  webring's disc. Now every copy also asks the worker for its picture (`pictureOf`, before only in Firefox) once the
+  canvas is still: read at once while it changes, the worker's picture after.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
