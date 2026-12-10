@@ -642,7 +642,7 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   chance, PM2.5, "Use my location", a link here, the credit `/forecast` asks for). WebProfile:
   `app/api/weather/route.ts` asks `/api/v1/forecast` at `http://thai-weather-web:3000` (the web container on the
   `proxy` network; its rewrite reaches the API with no `X-Real-IP`, so no per-IP quota), the public site when that
-  does not resolve (a laptop); 10 min fetch cache per place; `?lat&lon` (device, 0.01 deg) > `x-geo-lat/lon`
+  does not resolve (a laptop); each place kept 10 min at most (6a0391b, below); `?lat&lon` (device, 0.01 deg) > `x-geo-lat/lon`
   (connection, 0.05 deg, from the Worker) > Bangkok, also for a place off the 2.2 km grid (5.5-20.5 N, 97.3-105.7 E;
   points over the border inside it get their own weather, with no province name). `components/weather/`:
   `weather-icon.tsx` (ten conditions, day/night, glass = `currentColor` gradients), `weather-chip.tsx`
@@ -660,6 +660,14 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   copies inside sway back, so only the bend moves. No filters; transforms and opacity; still for reduced motion.
   Same in Chromium, WebKit and Firefox; Chromium 60 fps open, about 1.2 ms main thread a frame. The local lab page
   (`lab-keep/zz-weather-lab`, never committed) shows every condition by day and night.
+  6a0391b (owner at 22:00: "why is there still a sun?"; the card had 15:00's sky and 33 degrees): the route kept
+  answers in Next's fetch cache (`next.revalidate: 600`), which is stale-while-revalidate, so the first reader after a
+  quiet spell got the old answer however old (the owner's own place last asked at 15:00; Chiang Mai's entry was a day
+  old) while the new one was fetched behind it. The API had the right hour (first hour >= now - 30 min, night from
+  sunrise/sunset; `extras/forecast.py`). Now `keeper` (lib/weather.ts, tested) keeps each place 10 min at most in the
+  server's memory and asks `no-store` once older, the reader waiting: one ask per place at a time, failures not kept,
+  422 kept. Probe: `/api/weather?lat&lon` on live gives `time` (the hour) and `night`; the old fetch-cache files on the
+  `apps_portfolio-cache` volume are no longer read.
   e3ba4ff (owner: the "Use my location" button was not pretty): a full-width action in the accent's soft tint, the
   way back quiet grey. It also found the site's `Permissions-Policy: geolocation=()` (next.config.ts, since 3a53a94),
   which refused every press on the live site: now `geolocation=(self)`. Test the press in Playwright with the context's
