@@ -776,6 +776,13 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   `bar-fade.mjs`, `bar-timing.mjs` (the fade per frame), `bar-live.mjs` (`CONTRAST=1`; live on the llms.txt article:
   bent in all three engines, 11.8:1 at the least over its text and code); a local article needs a lab page (never
   committed), as the build has no database.
+  fee6ce1 (owner: the chosen face's pill "too white"): the soft accent, opaque and all but white on the clear glass,
+  is now the accent at 14% (22% dark) with an inset edge at 30% (45%); a tint alone all but vanished over a picture
+  (`bar-pill.mjs` renders variants on the live article with paintings laid in after it settles: laid in at once, the
+  hydrating article dropped them). Labels 4.7:1 at the least, the chosen one 6.7:1, in the studio's accent and the
+  default blue (`bar-live-contrast.mjs`). The soft accent stays as the fallback in a rule outside an `@supports`
+  block: Tailwind's Lightning CSS pass follows any declaration with color-mix(var()) by its own fallback, the first
+  colour whole (here the full accent under dark ink), which beat a fallback written in the same rule.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
