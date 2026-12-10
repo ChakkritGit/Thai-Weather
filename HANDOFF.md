@@ -724,6 +724,22 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   19-29 frames over 25 ms a scroll pass, this build 16-24, live 1-5), so compare builds on the same server
   (`scroll-cost.mjs` with `WARM=1`). Refusing a chunk to leave a component out is no A/B: Scrolly's two chunks also
   held four of the home page's sections.
+  1fce01e (owner, a dark screenshot over the home page's most-read cards: "not as clear as the navbar"; then the
+  language list and Scrolly too): the panels take the capsule's tint (`--panel-glass: var(--header-tint)`, 24%, dark
+  26%) and 3 px blur. That clear, the dark theme's text over a bright picture fell to 1.4:1, and halos (text-shadow)
+  were too thin to help, so each block of text carries `.panel-text`: a blurred backing of the paper's tone (72%)
+  under it, unseen over a page of that tone, a soft shade where a picture would wash the text out. Every line holds
+  4.5:1, 5.95:1 at the least (dark, over a most-read picture; `panel-clear.mjs`, which scrolls there, forces a weather
+  code with `WX=` and saves crops with `SHOT=`). The language list has one backing for its rows (row by row they would
+  overlap). Scrolly: the accent at 24 to 34%; its face takes `--ink` instead of `--brand-ink` (through clear glass it
+  stands on the page: the orange accent's dark ink vanished on the dark page), with a halo of the paper's tone. The page
+  copy's margin is now `max(3 * blur, lensReach(...))`: a point in the rim shows what lies `level` times its shift
+  further in, so on the 120 px list a point near one edge takes what lies up to 19 px past the other; with only the
+  3 px blur's 9 px of copy those points fell off it (4 to 8% of the real page at the list's top and bottom in Firefox).
+  Scrolly's square needed 10 px (6 before). WebKit still shows a sub-pixel sliver at the list's left edge
+  (`see-through.mjs` with `EDGES=1`; `SEED=` pins the hero's random picture, `SHEET=transparent` tells page colour from
+  leak). The local build has no database, so the home page has no most-read cards there: test that view on live with
+  `CSS=` injected.
 - Browser checks on the Mac: a WKWebView probe with Lockdown Mode per view
   (`defaultWebpagePreferences.isLockdownModeEnabled`; window occlusion detection off through the SPI
   `_setWindowOcclusionDetectionEnabled:` so rAF keeps running; a content rule blocking `/_a`). WebKit snapshots
