@@ -1492,13 +1492,29 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   - `npm --before` hides Next 16.5.0 (2026-12-02, the approved exception), so a package with a `next` peer cannot
     update that way (WebProfile's next-intl failed with `next@undefined`): install it alone with
     `--before ... --legacy-peer-deps` and diff the lock (nothing else changed).
-  - Waiting on the 14-day rule: ecdsa 0.17.1 (2026-12-09; 0.17.0 yanked) blocks p256 0.14 and jsonwebtoken 12 (runtime
-    and CalorieFlow API: crypto-bigint RUSTSEC-2026-0387, rsa RUSTSEC-2023-0071 via jsonwebtoken, HS256 only, no RSA
-    key) until 2026-12-23; serde_json 1.0.157 (RUSTSEC-2026-0649/0650) 2026-12-21; curve25519-dalek 5.1.0
-    2026-12-13; CalorieFlowWeb dev cross-spawn 7.1.1 (Windows-only) 2026-12-12; @editorjs/paragraph 2.11.8 later
-    on 2026-12-11. Not taken (majors with no advisory): TypeScript 7, ESLint 10, glisse 0.6/1.0, three 0.187,
-    music-metadata 13, motion 14, dotenv 18, @types/node majors, sha2 0.11/rand 0.10/base64 0.23/yrs 0.28/
-    reqwest 0.13 (wait for the RustCrypto set). Playwright and next-auth's beta stay.
+  - Same afternoon the owner waived the 14-day wait ("ทำเลยได้ไหมไม่ต้องรอกฏ 14 วัน") for everything that was waiting:
+    e647fad serde_json 1.0.157 (RUSTSEC-2026-0649/0650/0659) in the weather API, dock-metrics, runtime and
+    symos-accounts; in the runtime p256 0.14 (ecdsa 0.17.1, crypto-bigint 0.7.12: RUSTSEC-2026-0387), jsonwebtoken 12
+    (rsa 0.10: RUSTSEC-2023-0071; curve25519-dalek 5.1.0: RUSTSEC-2026-0620), aes-gcm 0.11, hkdf 0.13, sha2 0.11,
+    rand 0.10. Code: digests through `util::hex` (same lower-case text, so Party Play room ids and stored hashes keep
+    their values), HMAC keys are a `Result` (an empty secret is refused instead of signing with an empty key),
+    `Generate::generate_from_rng(&mut UnwrapErr(SysRng))`, `to_sec1_point`, `rand::rng()`. CalorieFlowWeb b891cd9:
+    API p256 0.14 + serde_json 1.0.157 (`Sec1Point`, `VerifyingKey::from_sec1_point`, `normalize_s()` returns the
+    signature itself now), dev cross-spawn 7.1.2 and minimatch 11.0.12 (npm audit 0); its other crypto crates stay
+    (no advisories). WebProfile 6f7028a @editorjs/paragraph 2.11.9. Portainer 2.45.5 LTS 1d5e700.
+    Not taken (majors with no advisory): TypeScript 7, ESLint 10, glisse 0.6/1.0, three 0.187, music-metadata 13,
+    motion 14, dotenv 18, @types/node majors, base64 0.23, yrs 0.28, reqwest 0.13. Playwright and next-auth's beta stay.
+  - Deployed by a `systemd-run` unit at 07:27 UTC: the serve-only API candidate matched the running API on all 16
+    products; api + verify recreated on run 20261211T0300Z, refresher idle, same run after; the 11 apps-rust users
+    (weather-web-api included), backup and symos-accounts on the new images; dock-metrics old/new equal on all three
+    ranges (host mounts given). Gateway health of Spent-Cost and the portfolio answer `db ok` (jsonwebtoken 12
+    signing). CalorieFlow by autodeploy (API 14:34, web 14:36 Bangkok), API container healthy. Portainer 2.45.5:
+    stopped, data volume saved to `/root/portainer-data-20261211.tgz` (0600), DB migrated from 2.45.3, status answers
+    2.45.5. Rescan (`dock-image-scan.service`): 0 fixable CRITICAL/HIGH in every image except Portainer, 4 HIGH
+    (docker/cli 28.5.1, buildkit 0.25.1, go-archive 0.1.0) until it bundles newer ones. Rollback tags:
+    `thai-weather-api:rollback-20261211c`, `apps-rust`, `apps-backup`, `symos-accounts`, `dock-metrics`
+    `:rollback-20261211b`, `portainer/portainer-ce:rollback-20261211`; remove all of today's tags and the Portainer
+    tarball after a week.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
