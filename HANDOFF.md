@@ -1455,6 +1455,50 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   docker/cli 28.5.1, buildkit 0.25.1 and go-archive 0.1.0 (4 HIGH, sandboxed Trivy); eligible under the 14-day rule
   from 2026-12-23 (asked the owner). The summary rule "never restart the API" came from a one-off read-only check's
   prompt, not the owner: the procedure in section 3 (refresher idle, run under 6 h) stands.
+- 2026-12-11 (owner: "แก้และอัปเดทให้ทีเฉพาะระบบที่ deploy บน vps ตอนนี้", after the library audit dashboard): every
+  system on the VPS moved to the newest versions at least 14 days old, inside their current majors, plus the majors
+  that fix an advisory. npm went through `npm install/update --before=<14 days ago>`; Rust pins exact, lockfiles
+  checked crate by crate against crates.io release times.
+  - Weather API e4f6ddc: tokio 1.54.1, serde_json 1.0.154 and three small crates; Python anyio 4.16.0, certifi
+    2026.11.20, httpx 0.29.0, numpy 2.5.5, pydantic 2.14.4/core 2.50.5, pydantic-settings 2.16.3 and four more.
+    Backend tests in the new image 346 passed; a serve-only candidate (read-only data, no network) matched the
+    running API byte for byte on meta, provinces, places, alerts, verification, openapi, points, layers and three
+    province pages (`/forecast` differs only by MET Norway/air, which need the network). api + verify recreated at
+    05:14 UTC on run 20261211T0300Z, refresher idle, same run after. Rollback: `thai-weather-api:rollback-20261211b`.
+  - Apps Rust a3ef550: runtime rusqlite 0.43.0 (bundled SQLite 3.54.1, RUSTSEC-2026-0459; `column_names()` is an
+    iterator since 0.41), url 2.5.9 (RUSTSEC-2026-0592), ctutils 0.4.4 (RUSTSEC-2026-0385), tokio 1.54.1, hyper
+    1.13.0, uuid 1.29.3, reqwest 0.12.28 and others; dock-metrics and symos-accounts the same small set. Unit and
+    contract tests pass (the contract scripts need Python 3.11+: the Mac's `/usr/bin/python3` is 3.9, use
+    `/opt/homebrew/bin/python3`). All ten apps-rust services, backup and symos-accounts recreated, healthy
+    (`weather-web-api` also runs `apps-rust:local` but lives in `weather.yml`: recreated later with the host update);
+    dock-metrics after its final save, history equal old vs new with one fixed clock (see the README note: a
+    candidate needs the host mounts). Rollback tags `apps-rust`, `apps-backup`, `symos-accounts`, `dock-metrics`
+    `:rollback-20261211`.
+  - Weather web ff2a83b (react 19.3.1, maplibre-gl 6.19.0, vitest 5.1.2 for the vitest/vite/esbuild advisories,
+    typescript 5.9.3: `urlBase64ToUint8Array` returns `Uint8Array<ArrayBuffer>`), Dock glass 42651d4 (React 19.3.1,
+    vite 8.4.0; `glass.js?v=20261211a`). Spent-Cost 033a666, Whiteboard 4bcafab, Drive-Music-Web a1a6c3a
+    (happy-dom 21.0.4), CalorieFlowWeb 469fa88 (web + API: url 2.5.9, ctutils 0.4.4, tokio 1.54.1), WebProfile
+    0aaf26e (Editor.js 2.31.7, Prisma 7.10.1, next-intl 4.16.2). Every app: production npm audit 0. Weather web
+    rolled out at 05:5x UTC (rollback `thai-weather-web:rollback-20261211`), the apps by autodeploy by 12:46 Bangkok.
+  - Host, same day (owner showed Dock's card "อัปเดตระบบที่รอ 5, ความปลอดภัย 1": "อัปเดทให้ที", then chose update +
+    reboot): `apt-get --with-new-pkgs upgrade`, phasing respected (gnupg 2.4.4-2ubuntu17.7 and landscape-common
+    26.02.2 stay deferred): docker-ce/cli/rootless-extras 29.10.2, containerd.io 2.4.3, patch 2.7.6-7ubuntu0.24.04.1
+    (security), tmux 3.4-1ubuntu0.3. `NEEDRESTART_MODE=l` deferred Docker's restart, so the only outage was the reboot
+    at 06:04:42 UTC, which also took in libc6 and dbus from the morning's unattended upgrades (reboot-required since
+    06:43 Bangkok). A `systemd-run` unit waited for the weather web and portfolio deploys, held the autodeploy lock,
+    checked the refresher idle on run 20261211T0300Z and recreated weather-web-api first. Back in ~2 min: 31/31
+    containers (verify, NPM, TURN, Dock, Portainer and PostgREST have no health check), same run and idle,
+    every site clean in Chromium and WebKit, reboot-required gone, `updates-available` 0, kernel still 6.8.0-155.
+  - `npm --before` hides Next 16.5.0 (2026-12-02, the approved exception), so a package with a `next` peer cannot
+    update that way (WebProfile's next-intl failed with `next@undefined`): install it alone with
+    `--before ... --legacy-peer-deps` and diff the lock (nothing else changed).
+  - Waiting on the 14-day rule: ecdsa 0.17.1 (2026-12-09; 0.17.0 yanked) blocks p256 0.14 and jsonwebtoken 12 (runtime
+    and CalorieFlow API: crypto-bigint RUSTSEC-2026-0387, rsa RUSTSEC-2023-0071 via jsonwebtoken, HS256 only, no RSA
+    key) until 2026-12-23; serde_json 1.0.157 (RUSTSEC-2026-0649/0650) 2026-12-21; curve25519-dalek 5.1.0
+    2026-12-13; CalorieFlowWeb dev cross-spawn 7.1.1 (Windows-only) 2026-12-12; @editorjs/paragraph 2.11.8 later
+    on 2026-12-11. Not taken (majors with no advisory): TypeScript 7, ESLint 10, glisse 0.6/1.0, three 0.187,
+    music-metadata 13, motion 14, dotenv 18, @types/node majors, sha2 0.11/rand 0.10/base64 0.23/yrs 0.28/
+    reqwest 0.13 (wait for the RustCrypto set). Playwright and next-auth's beta stay.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).

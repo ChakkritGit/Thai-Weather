@@ -79,7 +79,11 @@ logs/host metrics, and does not notify anyone or request a forecast.
 For a candidate set **`METRICS_SERVE_ONLY=true`**, mount copied history **read-only**
 and use no public routing/network. This mode performs no periodic sampling,
 history save or writer-lock creation. `METRICS_FIXED_NOW` is a finite epoch clock
-allowed only in serve-only mode, for deterministic contract comparisons. A real
+allowed only in serve-only mode, for deterministic contract comparisons. Every
+`/metrics` answer still carries a live host `snapshot`: give the candidate the
+running container's read-only host mounts (`docker inspect dock-metrics`, all but
+`/data` and `/npm-logs`) or it answers 500 "metrics unavailable" for every range, and
+compare old and new images on everything except `snapshot`. A real
 shadow sampler instead needs its own writable temporary directory; never give
 it the production history volume.
 
