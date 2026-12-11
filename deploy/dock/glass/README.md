@@ -33,4 +33,4 @@ filter is dropped; a lens over a whole desktop-width bar bends nothing visible, 
 `style.css` gives Glisse's tokens Dock's colours and holds the tint and blur in `--glass-tint` and `--glass-blur`.
 
 Versions (pinned exactly, all at least 14 days old when added; `overrides` holds two transitive packages back
-because their latest releases were younger): react 19.2.8, react-dom 19.2.8, glisse 0.4.3, vite 8.3.5.
+because their latest releases were younger): react 19.3.1, react-dom 19.3.1, glisse 0.4.3, vite 8.4.0 (2026-12-11; rolldown 1.3.4, @rolldown/pluginutils 1.1.1).
