@@ -532,11 +532,10 @@ impl Hub {
         validation.validate_aud = false;
         validation.validate_exp = false;
         validation.leeway = 0;
-        let Ok(data) = decode::<Value>(
-            token,
-            &DecodingKey::from_secret(self.secret.as_bytes()),
-            &validation,
-        ) else {
+        let Ok(key) = DecodingKey::from_secret(self.secret.as_bytes()) else {
+            return false;
+        };
+        let Ok(data) = decode::<Value>(token, &key, &validation) else {
             return false;
         };
         let v = data.claims;
@@ -667,19 +666,19 @@ async fn issue_token(
         return util::json(400, json!({"error":"Invalid account"}));
     };
     use sha2::{Digest, Sha256};
-    let room_id = format!(
-        "{:x}",
-        Sha256::digest(account.trim().to_lowercase().as_bytes())
-    );
+    let room_id = util::hex(&Sha256::digest(account.trim().to_lowercase().as_bytes()));
     let now = millis() / 1000;
     let header = jsonwebtoken::Header {
         typ: None,
         ..jsonwebtoken::Header::new(Algorithm::HS256)
     };
+    let Ok(key) = jsonwebtoken::EncodingKey::from_secret(hub.secret.as_bytes()) else {
+        return util::json(500, json!({"error":"Internal server error"}));
+    };
     let Ok(token) = jsonwebtoken::encode(
         &header,
         &json!({"sub":room_id,"iat":now,"exp":now+300}),
-        &jsonwebtoken::EncodingKey::from_secret(hub.secret.as_bytes()),
+        &key,
     ) else {
         return util::json(500, json!({"error":"Internal server error"}));
     };

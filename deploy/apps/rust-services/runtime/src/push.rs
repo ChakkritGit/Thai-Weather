@@ -6,9 +6,9 @@ use p256::{
     PublicKey, SecretKey,
     ecdh::diffie_hellman,
     ecdsa::{Signature, SigningKey, signature::Signer},
-    elliptic_curve::sec1::ToEncodedPoint,
+    elliptic_curve::{Generate, sec1::ToSec1Point},
 };
-use rand::{RngCore, rngs::OsRng};
+use rand::{Rng, rand_core::UnwrapErr, rngs::SysRng};
 use serde_json::{Value, json};
 use sha2::Sha256;
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -25,8 +25,8 @@ pub fn unb64(s: &str) -> Result<Vec<u8>, Error> {
     )?)
 }
 pub fn generate() -> Value {
-    let key = SecretKey::random(&mut OsRng);
-    let point = key.public_key().to_encoded_point(false);
+    let key = SecretKey::generate_from_rng(&mut UnwrapErr(SysRng));
+    let point = key.public_key().to_sec1_point(false);
     json!({"publicKey":b64(point.as_bytes()),"privateJwk":{"kty":"EC","crv":"P-256","d":b64(key.to_bytes()),"x":b64(point.x().unwrap()),"y":b64(point.y().unwrap()),"key_ops":["sign"],"ext":true}})
 }
 fn expand(salt: &[u8], input: &[u8], info: &[u8], out: &mut [u8]) -> Result<(), Error> {
@@ -42,7 +42,7 @@ fn encrypt_with(
     key: SecretKey,
 ) -> Result<Vec<u8>, Error> {
     let peer = unb64(peer)?;
-    let public = key.public_key().to_encoded_point(false);
+    let public = key.public_key().to_sec1_point(false);
     let shared = diffie_hellman(
         key.to_nonzero_scalar(),
         PublicKey::from_sec1_bytes(&peer)?.as_affine(),
@@ -64,7 +64,7 @@ fn encrypt_with(
     payload.push(2);
     let ct = Aes128Gcm::new_from_slice(&cek)
         .map_err(|_| "AES key")?
-        .encrypt(Nonce::from_slice(&nonce), payload.as_ref())
+        .encrypt(&Nonce::from(nonce), payload.as_ref())
         .map_err(|_| "push encryption")?;
     let mut body = salt.to_vec();
     body.extend(4096u32.to_be_bytes());
@@ -75,8 +75,14 @@ fn encrypt_with(
 }
 pub fn encrypt(plain: &[u8], peer: &str, auth: &str) -> Result<Vec<u8>, Error> {
     let mut salt = [0u8; 16];
-    OsRng.fill_bytes(&mut salt);
-    encrypt_with(plain, peer, auth, salt, SecretKey::random(&mut OsRng))
+    UnwrapErr(SysRng).fill_bytes(&mut salt);
+    encrypt_with(
+        plain,
+        peer,
+        auth,
+        salt,
+        SecretKey::generate_from_rng(&mut UnwrapErr(SysRng)),
+    )
 }
 pub fn authorization(
     keys: &Value,
@@ -91,7 +97,7 @@ pub fn authorization(
             .as_str()
             .ok_or("missing VAPID private key")?,
     )?)?;
-    let public = b64(key.verifying_key().to_encoded_point(false).as_bytes());
+    let public = b64(key.verifying_key().to_sec1_point(false).as_bytes());
     if keys["publicKey"] != public {
         return Err("VAPID key mismatch".into());
     }

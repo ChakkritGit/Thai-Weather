@@ -176,7 +176,7 @@ impl App {
         let token = encode(
             &Header::default(),
             &json!({"role":"service_role","iat":now,"exp":now+600}),
-            &EncodingKey::from_secret(util::env("PGRST_JWT_SECRET", "").as_bytes()),
+            &EncodingKey::from_secret(util::env("PGRST_JWT_SECRET", "").as_bytes())?,
         )?;
         let method = reqwest::Method::from_bytes(method.as_bytes())?;
         // The deadline covers all clock-skew retries too, especially the read-only status probe.
@@ -297,7 +297,7 @@ impl App {
                 ..Delivery::default()
             });
         }
-        let hash = format!("{:x}", Sha256::digest(endpoint.as_bytes()));
+        let hash = util::hex(&Sha256::digest(endpoint.as_bytes()));
         let token = uuid::Uuid::new_v4().to_string();
         let params =
             json!({"p_day":day,"p_user":sub["user_id"],"p_endpoint_hash":hash,"p_claim":token});

@@ -295,7 +295,7 @@ impl Backups {
             }
             fs::write(
                 work.join("payload.enc.sha256"),
-                format!("{:x}  payload.enc\n", hash.finalize()),
+                format!("{}  payload.enc\n", util::hex(&hash.finalize())),
             )?;
             fs::copy(&self.restore, work.join("restore.sh"))?;
             fs::copy(&self.readme, work.join("README.txt"))?;

@@ -191,7 +191,7 @@ fn ingest(a: &Analytics, h: &HeaderMap, b: &[u8]) -> rusqlite::Result<()> {
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
         let visitor =
-            format!("{:x}", Sha256::digest(format!("{salt}|{host}|{ip}|{ua}")))[..16].to_string();
+            util::hex(&Sha256::digest(format!("{salt}|{host}|{ip}|{ua}")))[..16].to_string();
         let country = header(h, "cf-ipcountry")
             .chars()
             .take(2)

@@ -92,7 +92,7 @@ pub fn queue_command(command: &Value) -> bool {
 }
 fn shuffled(len: usize, current: usize) -> Vec<usize> {
     let mut rest = (0..len).filter(|i| *i != current).collect::<Vec<_>>();
-    rest.shuffle(&mut rand::thread_rng());
+    rest.shuffle(&mut rand::rng());
     let mut out = vec![current];
     out.extend(rest);
     out

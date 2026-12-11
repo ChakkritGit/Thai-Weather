@@ -14,6 +14,10 @@ impl<T> Locked<T> for std::sync::Mutex<T> {
         self.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
+/// Lower-case hex of a digest (sha2 0.11 outputs no longer implement `LowerHex`)
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
 pub fn env(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.into())
 }

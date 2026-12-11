@@ -86,22 +86,16 @@ impl Gateway {
             return Some(Caller::Anon);
         }
         if !self.secret.is_empty()
-            && decode::<Value>(
-                token,
-                &DecodingKey::from_secret(self.secret.as_bytes()),
-                &validation(Algorithm::HS256),
-            )
-            .ok()
-            .is_some_and(|v| times_ok(&v.claims))
+            && let Ok(key) = DecodingKey::from_secret(self.secret.as_bytes())
+            && decode::<Value>(token, &key, &validation(Algorithm::HS256))
+                .ok()
+                .is_some_and(|v| times_ok(&v.claims))
         {
             return Some(Caller::Local(token.into()));
         }
         if !self.app_secret.is_empty()
-            && let Ok(v) = decode::<Value>(
-                token,
-                &DecodingKey::from_secret(self.app_secret.as_bytes()),
-                &validation(Algorithm::HS256),
-            )
+            && let Ok(key) = DecodingKey::from_secret(self.app_secret.as_bytes())
+            && let Ok(v) = decode::<Value>(token, &key, &validation(Algorithm::HS256))
         {
             let c = v.claims;
             let role_ok = c["role"] == "service_role"
@@ -204,7 +198,7 @@ impl Gateway {
         encode(
             &Header::new(Algorithm::HS256),
             claims,
-            &EncodingKey::from_secret(self.secret.as_bytes()),
+            &EncodingKey::from_secret(self.secret.as_bytes())?,
         )
     }
     fn token(&self, c: &Caller) -> Option<String> {
