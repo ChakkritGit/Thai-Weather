@@ -388,6 +388,14 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-11, 034c243 (owner showed the portfolio's weather card next to the forecast site's detail for the same place:
+  "ตำแหน่งเดียวกันเหมือนค่าไม่ตรงกันนะ"): the card printed the API's `air.aqi` (Thai AQI 134) under "PM2.5" while the
+  forecast site shows `air.pm25` (49.9 -> 50 µg/m³); everything else matched (temp, feels like, rain, high/low all
+  come from the same `/forecast`). The row now shows µg/m³ with a dot in the API's level colour (`#rrggbb` only); the
+  level in words and the AQI are the tooltip and a screen-reader label, so the old truncated "134 เริ่มมีผลต่อ..." is
+  gone. An answer a browser kept from before (no `pm25`) hides the row. Checked live in Chromium and WebKit.
+  Note: today's "low" on both pages is the lowest of the run's remaining hours (the 03Z run starts at 10:00 Bangkok),
+  not the night's low.
 - 2026-12-11, f8ef6d9 (owner: "อยากได้ accent แบบ grayscale"): a sixth accent, `grayscale` ("ขาวดำ", "Grayscale",
   "グレースケール"). Black (#141414, white ink) on the paper and white (#ededed, ink #0a0a0a) on the dark ground: the
   only accent whose fill turns with the theme, since a black fill vanishes on #050505. `ACCENT_SWATCHES` entries may
