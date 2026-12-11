@@ -21,7 +21,7 @@ FROM jc21/nginx-proxy-manager@sha256:04a9d0835560b9719ab577275f84fe1f713298a1c1e
 # nodejs is held at the image's 26.13.1 (the 2026-11-10 security release): apt would otherwise take whatever
 # NodeSource published last. Bump DEBIAN_UPDATES when a scan reports a new Debian fix, so the cached upgrade
 # layer runs again.
-ARG DEBIAN_UPDATES=2026-12-08
+ARG DEBIAN_UPDATES=2026-12-11
 RUN echo "Debian updates as of $DEBIAN_UPDATES" && apt-mark hold nodejs >/dev/null \
  && DEBIAN_FRONTEND=noninteractive apt-get -y purge --auto-remove gcc g++ make cpp libc6-dev linux-libc-dev \
  && ! dpkg -l linux-libc-dev libc6-dev gcc g++ make 2>/dev/null | grep -q '^ii' \
