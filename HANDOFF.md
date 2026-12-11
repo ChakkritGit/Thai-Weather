@@ -388,6 +388,13 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 59b50fe (owner, on an iPad: "อยากให้ค้นหาแล้วมี animation spring แบบปุ่มกดดู resume"): the
+  navbar search grows out of its icon and back into it on the résumé panel's spring (MORPH, now in `lib/morph.ts`).
+  Still a native `<dialog>`: `showModal()` runs inside the tap, so the field is focused there and the iPad/iPhone
+  keyboard comes up as before (checked: focused before the tap's dispatch ends, Chromium and WebKit). `lib/morph.ts`
+  draws the morph a layout animation would (edges in step with `useSpring` progress, radius divided by the stretch);
+  Escape is answered with the way back, the dialog closes at 2% from the icon (~330 ms), ⌘K or a tap mid-way turns
+  it round, reduced motion opens and closes at once. Checked live in both engines, iPad and phone sizes.
 - 2026-12-11, 034c243 (owner showed the portfolio's weather card next to the forecast site's detail for the same place:
   "ตำแหน่งเดียวกันเหมือนค่าไม่ตรงกันนะ"): the card printed the API's `air.aqi` (Thai AQI 134) under "PM2.5" while the
   forecast site shows `air.pm25` (49.9 -> 50 µg/m³); everything else matched (temp, feels like, rain, high/low all
