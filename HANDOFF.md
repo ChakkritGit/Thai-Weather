@@ -388,6 +388,19 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 2316246 (owner, iPad: "Navbar ในไอแพดมันโปร่งใส"): the capsule over the hero was a bare
+  tint on the owner's iPad (iPadOS 27.3, the Google app `GSA/450`, mobile iPad user agent, not Lockdown Mode): in the
+  screenshot the hero's letters under it were dimmed by the 35% art tint but sharp. The system WebKit computes the
+  pane's `blur(var(--lg-blur)) ...` as `blur(20px) saturate(1.5)`, so the style was right and the drawing was not;
+  WebKit has drawn no blur from var() values on some OS builds (bugs.webkit.org 297620), and the iPhone in Lockdown
+  Mode, which already got literal values, was frosted. `data-literal-blur` is now set in every WebKit
+  (`CSS.supports('-webkit-backdrop-filter', ...)`; Chromium knows only the unprefixed property and keeps the var()
+  rules its Glisse bend needs), plus an 8 px literal for Scrolly's chat window (`.mw-console > .mw-glass`; the generic
+  3 px rule caught it). Check: a WKWebView probe (in the scratchpad; rebuild from this note) that toggles the
+  attribute and diffs every element's computed `-webkit-backdrop-filter`, as the owner's iPad (its user agent,
+  maxTouchPoints 5, no fine pointer) and as desktop Safari, on /, /blog, an article, /about, /projects with the
+  weather card, language list and search open: all equal. Thai Weather, CalorieFlow web, Drive Music and Dock still
+  set the attribute only under Lockdown: extend them once the owner confirms the iPad (each needs the same diff).
 - 2026-12-12, WebProfile 59b50fe (owner, on an iPad: "อยากให้ค้นหาแล้วมี animation spring แบบปุ่มกดดู resume"): the
   navbar search grows out of its icon and back into it on the résumé panel's spring (MORPH, now in `lib/morph.ts`).
   Still a native `<dialog>`: `showModal()` runs inside the tap, so the field is focused there and the iPad/iPhone
