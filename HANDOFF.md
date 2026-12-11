@@ -1440,6 +1440,21 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   the dock-metrics pair from 2026-12-11 if dock-metrics is healthy and `/security` answers, the NPM volumes from
   2026-12-15, then deletes its own units. Dock's security watch flags the new unit files (and their removal later):
   that is this timer. `/root/npm-volumes-20261203.tgz` (the 2.16 rollback) is still there.
+- 2026-12-11 (owner showed Dock's image page: "ช่วยแก้ให้ที"; 1 CRITICAL + 18 HIGH fixable): a0c0855 bumps
+  `DEBIAN_UPDATES`/`ALPINE_UPDATES` to 2026-12-11 in `deploy/npm`, `backend` and `deploy/apps/turn`. Fixed: NPM
+  apache2-utils 2.4.72-1~deb13u1 (1 CRITICAL, 4 HIGH) and glibc 2.41-12+deb13u6 (CVE-2026-136270, also the weather
+  API's two HIGH), TURN sqlite-libs 3.54.1-r0 (3 HIGH). Built by a `systemd-run` unit holding the autodeploy lock
+  (the API's Rust stage recompiled, its cache pruned; no backend code had changed since the running image of 12-07);
+  sandboxed Trivy on the three: 0 fixable CRITICAL/HIGH. TURN recreated (8 listeners on 3478). NPM after a candidate
+  on copied volumes matched all 13 hosts (status, HTTP version, the http redirect) and the admin API; swap 8 s
+  offline. api + verify recreated at 04:00 UTC right after run 20261211T0300Z landed, refresher idle (same run
+  after, healthy in 21 s). Rescan by hand (`systemctl start dock-image-scan.service`): 0 CRITICAL, 7 HIGH, all
+  Portainer. Previous images tagged `apps-turn:rollback-20261211`, `thai-weather-api:rollback-20261211`,
+  `nginx-proxy-manager:rollback-20261211`: rollback = retag to `:local` and `up -d --no-deps`; remove them after a
+  week. Portainer 2.45.5 LTS (2026-12-09) fixes 3 of its 7 HIGH (containerd 2.2.10, x/net 0.62.0) but still bundles
+  docker/cli 28.5.1, buildkit 0.25.1 and go-archive 0.1.0 (4 HIGH, sandboxed Trivy); eligible under the 14-day rule
+  from 2026-12-23 (asked the owner). The summary rule "never restart the API" came from a one-off read-only check's
+  prompt, not the owner: the procedure in section 3 (refresher idle, run under 6 h) stands.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
