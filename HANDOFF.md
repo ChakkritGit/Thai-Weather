@@ -388,6 +388,20 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-11, f8ef6d9 (owner: "อยากได้ accent แบบ grayscale"): a sixth accent, `grayscale` ("ขาวดำ", "Grayscale",
+  "グレースケール"). Black (#141414, white ink) on the paper and white (#ededed, ink #0a0a0a) on the dark ground: the
+  only accent whose fill turns with the theme, since a black fill vanishes on #050505. `ACCENT_SWATCHES` entries may
+  carry `dark: { fill, ink }`; `accent.test.ts` checks it against `:root.dark[data-accent=...]` (`--brand`,
+  `--brand-ink` and the selection) and that every other accent leaves `--brand` alone in dark.
+  - Pictures and patterns plain grey (`--duotone` #1c1c1c; the black hole and tinted patterns screen with it too),
+    `--brand-soft` #e8e8e8 / #222, the orb's `--accent-2` #666 / #9a9a9a (4.9:1+ on the papers, 6.7+ dark), every
+    accent text pair 13.6:1 or more.
+  - The studio's swatch takes the theme's own fill (`--sw`/`--sw-dark` variables with `dark:` classes), six in a row
+    from `lg`. The dark iOS launch screens draw the white badge (`badgeSvg(..., { theme })`, tested by counting
+    white pixels); favicon, icons and the OG card stay black.
+  - Checked by laying the tokens over the live home, about, blog, article and topics pages in both themes
+    (`gray-lab.mjs`), and the picker, icons and launch screens on a local build (lab page, not committed). The live
+    accent is still the owner's Blade Runner; grayscale waits to be picked in Studio > Home.
 - 2026-12-08, 0b4d7b5 (owner: when the opening's word leaves only the C, that moment should be animated):
   `components/home/splash.tsx` reels "hakkrit" into the C (`REEL` 900 ms, ease-in): the letters slide behind a clip
   at the inner face of the C's back, shrink and close up down a funnel and scramble near it; the C bites (+7%) on
