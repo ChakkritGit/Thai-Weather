@@ -388,6 +388,18 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 4ddb84f (owner, iPad: "Webring แคปแล้วแว่นขยายไม่บิด"): the webring shows members as its bot's
+  screenshot (wonderfulsoftware/webring `automation/site-fetcher`: Playwright 1.52, Chromium 136 headless shell, user
+  agent "webring.wonderful.software", 375 x 640). With no `Chrome/` in that agent the loupe takes the Safari/Firefox
+  copy path; since b6c87d5 the copy holds the hero's pattern, but the 12-11 capture still had the dome unbent:
+  Chromium 136 applies no displacement whose map comes from the element's own pixels (the map beside the shape
+  changed 11 of 17,424 px under the dome; an feImage map bent it, as Chromium 153 bends with either). The copies now
+  take the beside map only in WebKit (`CSS.supports('-webkit-backdrop-filter', ...)`, which Firefox 155 and 162
+  lack) and feImage elsewhere. Checked live with Playwright 1.52's own Chromium, run as the bot runs it: feImage
+  filter, 3,223 px bent, the dome as the Chrome path draws it; Playwright WebKit keeps the beside map. The bot
+  recaptures a site whose data is over 20 h old on its daily run (GitHub starts it hours late), so the new picture
+  comes with a run after 12-12 09:32 UTC. Reproduce: `playwright-core@1.52.0` in an empty scratch folder; its
+  install deletes cached browsers no install links to (put WebProfile's back with its own `playwright install`).
 - 2026-12-12, WebProfile 2316246 (owner, iPad: "Navbar ในไอแพดมันโปร่งใส"): the capsule over the hero was a bare
   tint on the owner's iPad (iPadOS 27.3, the Google app `GSA/450`, mobile iPad user agent, not Lockdown Mode): in the
   screenshot the hero's letters under it were dimmed by the 35% art tint but sharp. The system WebKit computes the
