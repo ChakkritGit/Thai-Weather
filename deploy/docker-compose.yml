@@ -41,7 +41,7 @@ services:
       - proxy
 
   portainer:
-    image: portainer/portainer-ce:lts@sha256:3609c307943bca8e5c492f69ddd6965df177208b50678a4cff28391c8dd4e96e
+    image: portainer/portainer-ce:lts@sha256:5511b5ce4f5d40edc4cacb639e1e901cb13483caebbe921fd8b2818bfe556d6a
     container_name: portainer
     restart: unless-stopped
     # L5: Portainer talks to the Docker socket as root (that socket is the real power); the process itself
