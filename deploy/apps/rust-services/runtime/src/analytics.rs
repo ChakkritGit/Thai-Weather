@@ -259,7 +259,6 @@ fn rows(db: &Connection, sql: &str, args: &[Sql]) -> rusqlite::Result<Vec<Value>
     let mut stmt = db.prepare(sql)?;
     let columns = stmt
         .column_names()
-        .iter()
         .map(|s| s.to_string())
         .collect::<Vec<_>>();
     let data = stmt.query_map(params_from_iter(args), |r| {

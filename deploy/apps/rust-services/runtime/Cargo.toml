@@ -7,33 +7,33 @@ publish = false
 
 [dependencies]
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "json", "query", "ws"] }
-tokio = { version = "=1.53.1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "fs", "io-util"] }
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "fs", "io-util"] }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.151"
-hyper = { version = "=1.11.1", features = ["client", "http1"] }
+serde_json = "=1.0.154"
+hyper = { version = "=1.13.0", features = ["client", "http1"] }
 hyper-util = { version = "=0.1.21", features = ["client-legacy", "http1", "tokio"] }
 http-body-util = "=0.1.5"
-bytes = "=1.12.1"
+bytes = "=1.12.2"
 subtle = "=2.6.1"
-chrono = { version = "=0.4.42", default-features = false, features = ["std"] }
+chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 # dock-metrics sends /metrics gzipped (the same flate2 as dock-metrics, ../Cargo.toml)
-flate2 = "=1.1.10"
-rusqlite = { version = "=0.37.0", features = ["bundled"] }
+flate2 = "=1.1.11"
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 sha2 = "=0.10.9"
-uuid = { version = "=1.18.1", features = ["v4"] }
-url = "=2.5.7"
+uuid = { version = "=1.29.3", features = ["v4"] }
+url = "=2.5.9"
 percent-encoding = "=2.3.2"
-reqwest = { version = "=0.12.23", default-features = false, features = ["rustls-tls", "json", "stream"] }
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls", "json", "stream"] }
 jsonwebtoken = { version = "=10.4.0", default-features = false, features = ["rust_crypto"] }
 base64 = "=0.22.1"
 futures-util = { version = "=0.3.34", features = ["sink"] }
 yrs = { version = "=0.24.0", features = ["sync"] }
-rand = "=0.8.6"
+rand = "=0.8.8"
 p256 = { version = "=0.13.2", features = ["ecdh", "ecdsa"] }
 aes-gcm = "=0.10.3"
 hkdf = "=0.12.4"
 tokio-postgres = "=0.7.18"
-tokio-util = { version = "=0.7.19", features = ["io"] }
+tokio-util = { version = "=0.7.20", features = ["io"] }
 
 [profile.release]
 lto = "thin"
