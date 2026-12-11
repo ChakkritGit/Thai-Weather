@@ -4,7 +4,7 @@
  */
 
 /** base64url (as the server's VAPID public key) → bytes for `applicationServerKey`. */
-export function urlBase64ToUint8Array(b64: string): Uint8Array {
+export function urlBase64ToUint8Array(b64: string): Uint8Array<ArrayBuffer> {
   const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
   const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
   const out = new Uint8Array(raw.length);
