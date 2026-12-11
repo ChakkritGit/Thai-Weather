@@ -116,7 +116,12 @@ fn cmd(args: &[String], cwd: Option<&Path>, env: &[(&str, &str)]) -> BundleResul
 fn tar_live(args: &[String]) -> BundleResult<()> {
     run(args, None, &[], true)
 }
-fn run(args: &[String], cwd: Option<&Path>, env: &[(&str, &str)], changed_ok: bool) -> BundleResult<()> {
+fn run(
+    args: &[String],
+    cwd: Option<&Path>,
+    env: &[(&str, &str)],
+    changed_ok: bool,
+) -> BundleResult<()> {
     let mut c = Command::new(&args[0]);
     c.args(&args[1..]);
     if let Some(p) = cwd {
@@ -128,11 +133,20 @@ fn run(args: &[String], cwd: Option<&Path>, env: &[(&str, &str)], changed_ok: bo
     let out = c.output()?;
     let err = String::from_utf8_lossy(&out.stderr);
     let code = out.status.code().unwrap_or(-1);
-    if out.status.success() || (changed_ok && code == 1 && err.contains("file changed as we read it")) {
+    if out.status.success()
+        || (changed_ok && code == 1 && err.contains("file changed as we read it"))
+    {
         return Ok(());
     }
     // the last stderr line names the cause (pg_dump connection, tar path); secrets only ever go in via env
-    let last: String = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(200).collect();
+    let last: String = err
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(200)
+        .collect();
     Err(format!("{} failed ({code}): {last}", args[0]).into())
 }
 fn args(a: &[&str]) -> Vec<String> {
@@ -315,7 +329,12 @@ impl Backups {
             Ok(())
         })();
         if let Err(e) = result {
-            let step = self.job.locked().as_ref().and_then(|j| j["step"].as_str().map(str::to_owned)).unwrap_or_default();
+            let step = self
+                .job
+                .locked()
+                .as_ref()
+                .and_then(|j| j["step"].as_str().map(str::to_owned))
+                .unwrap_or_default();
             self.job.locked().as_mut().unwrap()["error"] = json!(e.to_string());
             let _ = fs::remove_file(self.out.join(format!("{name}.part")));
             eprintln!("bundle failed at {step}: {e}");

@@ -20,6 +20,7 @@ For a location, prefer the JSON API over scraping pages: no key, ${"60"} request
 - [Alerts / แจ้งเตือน](${base}${paths.alerts}): heavy rain, thunderstorms, strong wind, heat, cold and frost by province and day
 - [Method / วิธีการ](${base}${paths.method}): why 2 km matters in the tropics, the processing pipeline, verification and limitations
 - [Accuracy / พยากรณ์แม่นแค่ไหน](${base}${paths.verification}): hourly verification against station reports, and what the forecast learns from them
+- [Learned models / ผลการรัน MLP](${base}${paths.verificationMlp}): daily training runs of the rain and temperature neural networks, their scores against the current method, and whether each is in use
 - [Free API docs / API ฟรี](${base}${paths.developers}): endpoints, limits, examples and terms
 
 ## API

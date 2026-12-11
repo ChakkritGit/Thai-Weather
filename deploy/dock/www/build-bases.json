@@ -15,16 +15,16 @@
   },
   {
     "ref": "jc21/nginx-proxy-manager",
-    "digest": "sha256:4393e642e233e5efd5adeb7f10918d4aaea71c9ed875b94190273fc8e87f9594",
+    "digest": "sha256:04a9d0835560b9719ab577275f84fe1f713298a1c1e2bdefa034b87f10e062e1",
     "files": [
       "deploy/npm/Dockerfile"
     ]
   },
   {
-    "ref": "node",
-    "digest": null,
+    "ref": "nginx:1.30.8-alpine3.24-slim",
+    "digest": "sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900",
     "files": [
-      "deploy/npm/Dockerfile"
+      "deploy/nginx/Dockerfile"
     ]
   },
   {
@@ -70,7 +70,8 @@
     "files": [
       "backend/Dockerfile",
       "deploy/apps/rust-services/Dockerfile",
-      "deploy/apps/rust-services/runtime/Dockerfile"
+      "deploy/apps/rust-services/runtime/Dockerfile",
+      "deploy/apps/symos-accounts/Dockerfile"
     ]
   }
 ]
