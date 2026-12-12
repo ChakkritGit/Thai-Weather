@@ -388,6 +388,15 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 9a859f9 (owner, a shot of the capsule's white labels over light grey covers in the dark
+  theme: "ตรงสีตัวอักษรไม่เปลี่ยนสีสวนทางกับพื้นหลังแล้วหรอ"): the bar only went dark over the hero (`data-art-under`).
+  `src/lib/backdrop-tone.ts` is CalorieFlow's, ported (single quotes, node:test): it reads computed backgrounds and
+  same-origin pictures under a grid behind the capsule, skipping `.header-copy`, `.genie` and `.loupe-copy`, and sets
+  `data-flip` on `.header-glass`; globals.css gives light glass and dark labels (dark theme) or dark glass and white
+  labels (light theme) while floating. Live: over the home page's light covers (y 1120-1240 at 1440x900) the labels
+  turn black. Also 7bf6221 (hold the panel copy still during the genie) went out and was reverted (e3e63ce): it did
+  nothing. Firefox draws the genie at 14 ms a frame while the panel's lens filter is on under it (7 ms with it off,
+  7 ms at rest); asked the owner: bend during the genie at ~72 fps, or blur only and fade the bend in at the end.
 - 2026-12-12, WebProfile e5dc052 (owner, in Firefox: "ตอนกดเปิดพื้นหลังการ์ดมันยังไม่บิดมันโปร่งใส่พอมันเปิดเสร็จถึงบิด"):
   a bar panel's page copy (desktop Safari and Firefox glass) is laid as the panel starts out, not once it is at rest,
   shown at once (`usePanelCopy(..., fade = false)`), and the genie cuts its window to the funnel both ways, as it
