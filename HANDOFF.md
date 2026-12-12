@@ -388,6 +388,19 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 149485a (owner: "เพลงเปลี่ยนแล้วสีไม่เปลี่ยนทันและเพลงบน navbar ด้วย", then "แถมรีเฟรชแล้วหายไปเลย"):
+  - The vanishing chip: f3de7a5's layout called `listening()` while rendering ISR pages; Next refuses a no-store
+    fetch there ("Dynamic server usage" / "Page changed from static to dynamic at runtime /en" in the container log),
+    `listening()` counted it as a Spotify failure and rested 60 s (503s), and a chip whose first ask failed hid for
+    good. Rule: no page render may call `listening()`; it is for the dynamic music route only.
+  - Now: the colour a browser saw last is kept in localStorage `music-accent` (10 min) and laid on before paint by
+    `lib/music-accent-script.ts` (layout, only with Spotify connected and the switch on; the chip's first ask at
+    once confirms it); a failed ask retries in 30 s and the chip comes back.
+  - Lag: Spotify's currently-playing is kept 5 s (and only until just after the track ends: `Slot` + `endOf`),
+    recently-played 20 s, the assembled answer 2 s; `/api/spotify` adds `now.endsIn` (`withEndsIn`); the chip asks
+    2.5 s after the end, every 10 s while playing, 5 s past an end Spotify has not moved on from, 15/30 s otherwise
+    (`nextAskIn`, tested). Lab: asks at 0.4 s and 6.4 s for a track with 4 s left; reload with the route blocked
+    opened in the kept colour; a failing route hid the chip and it returned within 31 s.
 - 2026-12-12, WebProfile f3de7a5 (owner: "เราสามารถเล่น ascent กับสีปกของ spotify ได้ไหม เพลงเปลี่ยนไปเรื่อย ๆ สีก็
   เปลี่ยนไปตาม ตั้งค่าเปิดปิดได้", then "เฉพาะสถานะ now playing"): the accent follows the playing track's cover.
   - `lib/music-accent.ts` (pure, tested): `vibrantOf` (OKLab; the hue that weighs most among colourful pixels, chroma
