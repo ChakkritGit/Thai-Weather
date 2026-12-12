@@ -388,6 +388,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 1c0e376 (owner: "มันลากลงไปสุดไม่ได้อยากให้ลงไปได้ครึ่งนึงของแว่นขยายทุกขอบเลย"): the loupe's centre
+  is clamped to the hero itself (`moveTo`, 0..w and 0..h), so half the dome can go past any edge (the section
+  clips it); before, it stayed 0.6·d inside (an older ask, "too close to the right"). The first position still keeps
+  clear of the edges; the code view's gene keeps its old spot (`inset = d * 0.6` from the top-right). Checked at
+  1440 and 390 px: after a drag past each edge the centre sat on it within 3 px (`loupe-edges.mjs`).
 - 2026-12-12, WebProfile 557ffa8 (owner, a shot of the hero with the loupe: "ตอนถือแว่นขยายช่วยซ่อนข้อความและปุ่มฝั่ง
   ซ้ายได้ไหมจนกว่าจะวาง", "หายไปแบบ Fade"): `section:has(.loupe[data-dragging])` fades `.hero-text`, `.hero-scrims`
   (a new wrapper round the two scrims, so their own 2.5 s glow crossfade is untouched; the light-theme paper scrim
