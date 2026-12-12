@@ -388,6 +388,28 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile f3de7a5 (owner: "เราสามารถเล่น ascent กับสีปกของ spotify ได้ไหม เพลงเปลี่ยนไปเรื่อย ๆ สีก็
+  เปลี่ยนไปตาม ตั้งค่าเปิดปิดได้", then "เฉพาะสถานะ now playing"): the accent follows the playing track's cover.
+  - `lib/music-accent.ts` (pure, tested): `vibrantOf` (OKLab; the hue that weighs most among colourful pixels, chroma
+    squared, mid lightness favoured, with its neighbours; null below ~4% plain colour) and `accentFrom` (the studio
+    accents' tokens, both themes: chroma >= 0.14, fill L 0.5-0.78 moved until its ink reads 4.5:1, strong 5:1 on
+    every paper/ground and the soft tint, duotone with white 6:1, hero tint L 0.86). A test runs 1,500 colours.
+  - Server: `coverAccent` reads a cover at 32px with sharp (Map by URL, 200); `/api/spotify` carries `accent`
+    ({ key, css }) only while a track plays and Setting `site.musicAccent` is on (studio: Accent colour card, "Follow
+    the song's cover", `setMusicAccent`, off by default, needs Spotify connected). Layout: `musicAccentNow()` into
+    `<style id="music-accent">` (`html:root[data-music]` and `html:root.dark[data-music]`, every token in both, which
+    beats the studio accents' `:root[data-accent]` rules) and `<html data-music=fill>`.
+  - Client: the chip (`follow`) asks at once on loading (a page made a while ago carries an old colour) and every
+    45 s, then `paintAccent` rewrites the style in a View Transition (`fadeColours` in theme-fade.ts). Not registering
+    the tokens with @property on purpose: several places read them back as hex (`pageDuotone`, splash, loupe).
+    `PatternArt` draws again when `data-music` changes; the footer grid restyles; CRT scanlines are
+    `:not([data-music])`.
+  - Checked locally with a mock of the live answer's covers (pink, magenta; two covers had no colour): rendered pink
+    in both themes, a swap to magenta taken up within 50 s, stopping brought the studio's blue back. Mac note: Node's
+    fetch to i.scdn.co timed out over IPv6 here (curl -4 works); the VPS reads covers fine (the image optimiser does).
+- 2026-12-12, WebProfile b06fd7a (owner, a shot of the accent swatches beside the new sidebar: "มันโดนบีบกัน"): six
+  across left names on three lines and Grayscale out of its tile in a 736-864px column; now two, three from `sm`.
+  Measured on a lab page at 1024-1440px in en and th (`studio-fit.mjs`): nothing wraps past two lines.
 - 2026-12-12, WebProfile 1dfe11e (owner, with a shot of the studio's tabs: "ในหน้า studio เปลี่ยนเป็น sidebar แทนดีไหม
   และแสดงพวกเมนูย่อยใน sidebar กดแล้วไป section นั้น"): `components/studio/studio-nav.tsx` (was studio-tabs.tsx).
   From `lg` a sticky sidebar (12.5rem column, `top: header-h + 1.5rem`): Posts and Projects with counts, Home page, and
