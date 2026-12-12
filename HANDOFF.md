@@ -388,6 +388,9 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 7e4cab3 (owner: "ทำไมกดดูรูป overlay ด้านหลังมันออกสีแดงแทนที่จะเป็นสีดำ"): the image
+  lightbox's ground was #241f2e (a violet near-black) at 85%, now #050505 at 88%; the morphing dialog's dim the same
+  black at 55%. Checked live on the Mole article.
 - 2026-12-12, WebProfile 9a859f9 (owner, a shot of the capsule's white labels over light grey covers in the dark
   theme: "ตรงสีตัวอักษรไม่เปลี่ยนสีสวนทางกับพื้นหลังแล้วหรอ"): the bar only went dark over the hero (`data-art-under`).
   `src/lib/backdrop-tone.ts` is CalorieFlow's, ported (single quotes, node:test): it reads computed backgrounds and
