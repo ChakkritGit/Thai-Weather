@@ -388,6 +388,18 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 29f4e88 (owner, studio screenshot: "กดย้อมสีหลุมดำทำไมมันไม่ย้อมสีเหมือนอันอื่น"): Studio > Home's
+  "Tint it in the accent colour" switch only reached an uploaded picture; the black hole was always in its own gold
+  (page.tsx passed `tint: false`), so pressing it with the black hole in use did nothing. Now `backdrop.tint` is the
+  black hole's too: `BlackHoleArt` puts the still and the live WebGL canvas under one `.duotone` (`.duotone > canvas`
+  takes the grey filter; one screen over both, so the still is not tinted twice while the live one fades in), patterns
+  drawn from it are tinted, and a tinted black hole gets the ordinary hero scrim (`glow` only when untinted). The
+  studio previews the black hole tile and the pattern tiles by the switch and dims the switch only for the paintings
+  (always tinted); the hint names the black hole (th/en/ja). Checked on a local dev server (plain and ASCII, tint on
+  and off) and live: under the owner's grayscale accent the ASCII black hole is grey now, as tinted pictures are.
+  A lab-only override (`LAB_BACKDROP` file read in `getHeroBackdrop`) showed the black hole without a database; it
+  was never committed. Use `http://localhost:3123`, not 127.0.0.1: `next dev` blocks dev resources across origins and
+  the page never hydrates. `next dev` also appends an `agentUpgrade` block to AGENTS.md: revert it, not committed.
 - 2026-12-12, WebProfile 4ddb84f (owner, iPad: "Webring แคปแล้วแว่นขยายไม่บิด"): the webring shows members as its bot's
   screenshot (wonderfulsoftware/webring `automation/site-fetcher`: Playwright 1.52, Chromium 136 headless shell, user
   agent "webring.wonderful.software", 375 x 640). With no `Chrome/` in that agent the loupe takes the Safari/Firefox
