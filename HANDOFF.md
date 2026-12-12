@@ -388,6 +388,12 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 5b9a4f8 (owner, a shot of the music card: "หยุดฟังที่เพลงนี้แต่ขึ้นเพลงที่ฟังไปล่าสุด sparkle"):
+  Spotify's recently-played lists a track only once it is over, so a track paused halfway was missing and the one
+  before it led. Now `pausedOf` (currently-playing with `is_playing: false`, as of its `timestamp`) and the server's
+  `remember` (the last track seen in the player, playing or paused, in memory and in Setting `spotify.last`, written
+  on a track change or a pause only) lead the list through `withLast` (by time, each track once) whenever nothing
+  plays; while a track plays the list is Spotify's as before. `disconnect` deletes both rows. Tested (pure parts).
 - 2026-12-12, WebProfile 1c0e376 (owner: "มันลากลงไปสุดไม่ได้อยากให้ลงไปได้ครึ่งนึงของแว่นขยายทุกขอบเลย"): the loupe's centre
   is clamped to the hero itself (`moveTo`, 0..w and 0..h), so half the dome can go past any edge (the section
   clips it); before, it stayed 0.6·d inside (an older ask, "too close to the right"). The first position still keeps
