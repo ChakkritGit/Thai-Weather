@@ -388,6 +388,17 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 1dfe11e (owner, with a shot of the studio's tabs: "ในหน้า studio เปลี่ยนเป็น sidebar แทนดีไหม
+  และแสดงพวกเมนูย่อยใน sidebar กดแล้วไป section นั้น"): `components/studio/studio-nav.tsx` (was studio-tabs.tsx).
+  From `lg` a sticky sidebar (12.5rem column, `top: header-h + 1.5rem`): Posts and Projects with counts, Home page, and
+  under it the Home tab's cards (accent, corners, backdrop, sections, programs, Spotify) on a line, the one in view
+  marked (scrollspy on the cards' tops against the header's foot; the last card once the page ends). Narrower: the
+  tabs in a row and, on Home, the cards as sideways-scrolling chips. A click glides to the card (`scrollIntoView`; the
+  html's own `scroll-padding-top` stops it under the header, so no `scroll-margin` on the cards: both together
+  doubled the gap) and holds the mark through the glide and after, until the reader scrolls (`scrollend`, else 1 s).
+  From another tab it links to `/studio?tab=home#studio-<card>`. Anchors come from `lib/studio-parts.ts`;
+  `StickerCard` takes an `id`. Checked on a lab page (studio page without the sign-in, removed) in Chromium and
+  WebKit at 1280/820/375. Lab shots must be written to the scratchpad: a run from the repo dropped PNGs in its root.
 - 2026-12-12, WebProfile 80d4dc6 (owner: "อยากเอาเพลงจาก spotify มาแสดงด้วย", then a screenshot of another site's
   "Recently Played" dropdown: "ดึงแบบ recent play แบบนี้น่ะ"; picked "a button on the bar beside the weather" when asked):
   - Header: `components/music/listening-chip.tsx` after the weather chip, rendered only when the layout's
