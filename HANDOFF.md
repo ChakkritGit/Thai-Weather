@@ -414,6 +414,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
   - 5725ba2 (owner: "ชื่อบัญชี spotify มันมีพื้นหลัง"): the account name had `.panel-text` and `truncate` on one
     element, and `overflow: hidden` clipped the soft backing over glass into a hard box. Truncate inside a child of
     the `.panel-text`, never on it (the weather card already did).
+  - 26c3515: a faint square holds a cover's place while the image optimiser fetches a new track's cover (the live card
+    showed a gap the first time). 5529f7d (owner: "ลูกคลื่นมันห่างไม่เท่ากัน"): the playing bars were three boxes 2px
+    wide, 1.5px apart, and on screens where 1.5px is not whole pixels each gap rounded its own way; now one SVG
+    (bars 2 wide, 2 apart, 10px square), measured equal from pixels in Chromium and WebKit at 1/1.25/2/3x
+    (`bars-measure.mjs` + `bars-gaps.py` in the scratchpad, reduced motion to hold them still).
 - 2026-12-12, WebProfile 29f4e88 (owner, studio screenshot: "กดย้อมสีหลุมดำทำไมมันไม่ย้อมสีเหมือนอันอื่น"): Studio > Home's
   "Tint it in the accent colour" switch only reached an uploaded picture; the black hole was always in its own gold
   (page.tsx passed `tint: false`), so pressing it with the black hole in use did nothing. Now `backdrop.tint` is the
