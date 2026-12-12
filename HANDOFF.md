@@ -388,6 +388,13 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 557ffa8 (owner, a shot of the hero with the loupe: "ตอนถือแว่นขยายช่วยซ่อนข้อความและปุ่มฝั่ง
+  ซ้ายได้ไหมจนกว่าจะวาง", "หายไปแบบ Fade"): `section:has(.loupe[data-dragging])` fades `.hero-text`, `.hero-scrims`
+  (a new wrapper round the two scrims, so their own 2.5 s glow crossfade is untouched; the light-theme paper scrim
+  rule is now `[data-art][data-patterned] > .hero-scrims > .hero-scrim`) and `[data-art-bar]` to 0 over 0.3 s.
+  `data-dragging` is set only once a press moves 5 px, so a tap (switches the loupe's view) hides nothing. Checked in
+  Chromium and WebKit on the dev server (1 / 1 on a still press / 0 dragged / 1 after 0.5 s). WebKit pages hold two
+  `.loupe` elements (the header's page copy clones one): use `.loupe[data-shown]` in probes.
 - 2026-12-12, WebProfile 149485a (owner: "เพลงเปลี่ยนแล้วสีไม่เปลี่ยนทันและเพลงบน navbar ด้วย", then "แถมรีเฟรชแล้วหายไปเลย"):
   - The vanishing chip: f3de7a5's layout called `listening()` while rendering ISR pages; Next refuses a no-store
     fetch there ("Dynamic server usage" / "Page changed from static to dynamic at runtime /en" in the container log),
