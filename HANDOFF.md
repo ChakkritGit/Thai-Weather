@@ -409,8 +409,11 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     (saved again when Spotify turns it over; a server that loses that race re-reads the row), display name, profile
     URL. Scopes `user-read-currently-playing user-read-recently-played` only; Disconnect deletes the row.
   - Checked on a local dev server with a lab-only mock (removed; never committed): Chromium and WebKit, light and
-    dark, 1280/820/375/320 px, playing and not; the studio card on a lab page. Live: not connected yet, so no chip;
-    the owner creates the Spotify app (asked in chat) and connects from the studio, on any device.
+    dark, 1280/820/375/320 px, playing and not; the studio card on a lab page. The owner made the Spotify app and
+    connected the same day: `/api/spotify` answers 200 with the playing track and six recent ones.
+  - 5725ba2 (owner: "ชื่อบัญชี spotify มันมีพื้นหลัง"): the account name had `.panel-text` and `truncate` on one
+    element, and `overflow: hidden` clipped the soft backing over glass into a hard box. Truncate inside a child of
+    the `.panel-text`, never on it (the weather card already did).
 - 2026-12-12, WebProfile 29f4e88 (owner, studio screenshot: "กดย้อมสีหลุมดำทำไมมันไม่ย้อมสีเหมือนอันอื่น"): Studio > Home's
   "Tint it in the accent colour" switch only reached an uploaded picture; the black hole was always in its own gold
   (page.tsx passed `tint: false`), so pressing it with the black hole in use did nothing. Now `backdrop.tint` is the
