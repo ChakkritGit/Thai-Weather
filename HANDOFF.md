@@ -388,6 +388,29 @@ the mouse effect; and the accent colour as a choice, with Blade Runner's and the
     `public/splash/`, `scripts/generate-icons.mjs` (`npm run icons`).
   - Checked live under Blade Runner: head links, the 26 launch screens, manifest icons, `/favicon.ico` and the OG
     card all orange.
+- 2026-12-12, WebProfile 80d4dc6 (owner: "อยากเอาเพลงจาก spotify มาแสดงด้วย", then a screenshot of another site's
+  "Recently Played" dropdown: "ดึงแบบ recent play แบบนี้น่ะ"; picked "a button on the bar beside the weather" when asked):
+  - Header: `components/music/listening-chip.tsx` after the weather chip, rendered only when the layout's
+    `spotifyShown()` finds the connection. The bar shows the latest track's cover (bars over it while one plays), its
+    title from `lg`; Spotify's mark overlaps the cover's lower left corner in a ring of the paper (8bb7d68, the
+    owner's ask from the bar's screenshot); fits at 320 px. The card (the weather card's `usePanel` + glass) has the
+    playing or latest track, then six recent tracks (`recentOf`: newest first, each track once) with "4 ชม. ที่แล้ว"
+    (`Intl.RelativeTimeFormat`, narrow), the account's name and "Open in Spotify". Messages: namespace `music`
+    (shared, `SHARED_NAMESPACES`). Covers go through `/_next/image` (`i.scdn.co`, `*.spotifycdn.com` allowed).
+  - Server: `lib/spotify-server.ts`, `GET /api/spotify` (404 until connected, 503 on failure). Spotify is asked at
+    most every 30 s whoever reads (`keeper`), and not for 60 s after a failure (logged once). The chip asks every 20 s
+    with the card open, every 2 min without, while the page is visible.
+  - Connecting (Studio > Home > Spotify card, `components/studio/spotify-card.tsx`): the owner makes a Spotify app at
+    developer.spotify.com (Web API; Development Mode needs the app owner on Premium since 2026-02), adds the Redirect
+    URI `https://chakkritton.com/api/spotify/callback`, pastes the Client ID and presses Connect:
+    `/api/spotify/connect` (owner only) → Spotify → `/api/spotify/callback` (owner only, state checked against the
+    `spotify-connect` cookie, path `/api/spotify`, 10 min) → back to `?tab=home&spotify=connected|denied|expired|failed`.
+    Authorization Code with PKCE: no client secret anywhere. Setting row `spotify.account` = Client ID, refresh token
+    (saved again when Spotify turns it over; a server that loses that race re-reads the row), display name, profile
+    URL. Scopes `user-read-currently-playing user-read-recently-played` only; Disconnect deletes the row.
+  - Checked on a local dev server with a lab-only mock (removed; never committed): Chromium and WebKit, light and
+    dark, 1280/820/375/320 px, playing and not; the studio card on a lab page. Live: not connected yet, so no chip;
+    the owner creates the Spotify app (asked in chat) and connects from the studio, on any device.
 - 2026-12-12, WebProfile 29f4e88 (owner, studio screenshot: "กดย้อมสีหลุมดำทำไมมันไม่ย้อมสีเหมือนอันอื่น"): Studio > Home's
   "Tint it in the accent colour" switch only reached an uploaded picture; the black hole was always in its own gold
   (page.tsx passed `tint: false`), so pressing it with the black hole in use did nothing. Now `backdrop.tint` is the
