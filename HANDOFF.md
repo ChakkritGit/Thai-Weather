@@ -1689,6 +1689,10 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   unattended-upgrades restarted (needrestart clean), 31/31 containers, none unhealthy. Nightly scan of 12-14: 0
   fixable CRITICAL/HIGH except Portainer 2.45.5 (still the newest LTS): 5 fixable HIGH, now docker/cli 28.5.1,
   go-archive 0.1.0, buildkit 0.25.1 x2 and go-openapi swag/yamlutils 0.25.5; wait for an LTS that bundles them.
+  Later the same day ("มี patch อัปเดทอะไรไหม"): libarchive13t64 3.7.2-2ubuntu0.10 (noble-security) installed, fwupd
+  restarted, no reboot. npm audit (production) 0 in all seven web projects; OSV over every Cargo.lock and the API's
+  requirements: only two informational "unmaintained" notices in the runtime (chrono, RUSTSEC-2026-0543; smallstr,
+  RUSTSEC-2026-0215, transitive), no fix to take.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
