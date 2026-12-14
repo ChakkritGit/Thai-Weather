@@ -1,4 +1,7 @@
-use crate::{checks, client};
+use crate::{
+    checks, client,
+    grpc::{self, pb},
+};
 use axum::{
     Router,
     body::{Body, Bytes},
@@ -13,6 +16,7 @@ use std::{
     time::Duration,
 };
 use subtle::ConstantTimeEq;
+use tonic::{Code, transport::Channel};
 
 pub(crate) struct Config {
     pub(crate) port: u16,
@@ -21,6 +25,11 @@ pub(crate) struct Config {
     pub(crate) sync: String,
     pub(crate) reminders: String,
     pub(crate) alert: String,
+    /// gRPC targets (http://host:port); each one set replaces that HTTP call.
+    pub(crate) rooms_grpc: Option<String>,
+    pub(crate) sync_grpc: Option<String>,
+    pub(crate) reminders_grpc: Option<String>,
+    pub(crate) alert_grpc: Option<String>,
     pub(crate) probe_secret: String,
     pub(crate) status_secret: String,
     pub(crate) alert_secret: String,
@@ -29,9 +38,12 @@ pub(crate) struct Config {
     pub(crate) retry_delay: Duration,
 }
 impl Config {
-    fn load() -> Result<Self, Box<dyn std::error::Error>> {
+    pub(crate) fn load() -> Result<Self, Box<dyn std::error::Error>> {
         fn env(k: &str, fallback: &str) -> String {
             std::env::var(k).unwrap_or_else(|_| fallback.into())
+        }
+        fn target(k: &str) -> Option<String> {
+            std::env::var(k).ok().filter(|s| !s.is_empty())
         }
         fn duration(k: &str, default: u64, max: u64) -> Duration {
             Duration::from_millis(
@@ -49,6 +61,10 @@ impl Config {
             sync: env("SYNC_URL", "http://apps-sync:8788"),
             reminders: env("REMINDERS_URL", "http://apps-reminders:8792/"),
             alert: env("ALERT_URL", "http://apps-chat:8795/chat/alert"),
+            rooms_grpc: target("ROOMS_GRPC"),
+            sync_grpc: target("SYNC_GRPC"),
+            reminders_grpc: target("REMINDERS_GRPC"),
+            alert_grpc: target("ALERT_GRPC"),
             probe_secret: env("PROBE_SECRET", ""),
             status_secret: env("STATUS_SECRET", ""),
             alert_secret: env("ALERT_SECRET", ""),
@@ -66,10 +82,30 @@ impl Config {
             && bool::from(self.probe_secret.as_bytes().ct_eq(given.as_bytes()))
     }
 }
+/// Channels to the gRPC targets that are set.
+#[derive(Clone, Default)]
+pub(crate) struct Channels {
+    pub(crate) rooms: Option<Channel>,
+    pub(crate) sync: Option<Channel>,
+    pub(crate) reminders: Option<Channel>,
+    pub(crate) alert: Option<Channel>,
+}
+impl Channels {
+    fn open(c: &Config) -> Result<Self, Box<dyn std::error::Error>> {
+        let open = |t: &Option<String>| t.as_deref().map(grpc::channel).transpose();
+        Ok(Self {
+            rooms: open(&c.rooms_grpc)?,
+            sync: open(&c.sync_grpc)?,
+            reminders: open(&c.reminders_grpc)?,
+            alert: open(&c.alert_grpc)?,
+        })
+    }
+}
 #[derive(Clone)]
 struct App {
     config: Arc<Config>,
     http: client::Http,
+    grpc: Channels,
 }
 fn response(status: u16, value: serde_json::Value) -> Response<Body> {
     Response::builder()
@@ -90,9 +126,9 @@ async fn health(State(app): State<App>, headers: HeaderMap) -> Response<Body> {
     let snapshot = tokio::fs::read_to_string(&app.config.snapshot);
     let (snap, rooms, music, reminders) = tokio::join!(
         snapshot,
-        checks::simple(&app.http, &app.config, false),
-        checks::simple(&app.http, &app.config, true),
-        checks::reminders(&app.http, &app.config)
+        checks::simple(&app.http, &app.config, app.grpc.rooms.as_ref(), false),
+        checks::simple(&app.http, &app.config, app.grpc.sync.as_ref(), true),
+        checks::reminders(&app.http, &app.config, app.grpc.reminders.as_ref())
     );
     let (at, containers) = checks::snapshot(&snap.unwrap_or_default());
     let mut r = response(
@@ -118,6 +154,9 @@ async fn alert(State(app): State<App>, headers: HeaderMap, body: Bytes) -> Respo
             Err(_) => return response(400, json!({"error":"invalid JSON"})),
         }
     };
+    if let Some(channel) = &app.grpc.alert {
+        return alert_grpc(channel, &app.config.alert_secret, &value["alert"]).await;
+    }
     let mut h = HeaderMap::new();
     h.insert("content-type", HeaderValue::from_static("application/json"));
     let Ok(secret) = HeaderValue::from_str(&app.config.alert_secret) else {
@@ -140,6 +179,32 @@ async fn alert(State(app): State<App>, headers: HeaderMap, body: Bytes) -> Respo
             serde_json::from_slice(&reply.body).unwrap_or_else(|_| json!({})),
         ),
         Err(_) => response(502, json!({"error":"chat unreachable"})),
+    }
+}
+/// Relay `alert` to chat over gRPC, answering with the status and body chat gives over HTTP.
+async fn alert_grpc(channel: &Channel, secret: &str, alert: &serde_json::Value) -> Response<Body> {
+    let text = |k: &str| alert[k].as_str().map(str::to_string);
+    let message = pb::Alert {
+        id: text("id"),
+        kind: text("kind").unwrap_or_default(),
+        title: text("title"),
+        body: text("body"),
+    };
+    let sent = match grpc::with_secret(message, "x-alert-secret", secret) {
+        Ok(request) => {
+            let mut client = pb::alerts_client::AlertsClient::new(channel.clone());
+            grpc::within(Duration::from_secs(15), client.send(request)).await
+        }
+        Err(e) => Err(e),
+    };
+    match sent {
+        Ok(reply) => response(200, json!({"ok":true,"id":reply.message_id})),
+        Err(s) => match s.code() {
+            Code::PermissionDenied => response(403, json!({"error":"forbidden"})),
+            Code::InvalidArgument => response(400, json!({"error":"bad alert"})),
+            Code::Internal => response(500, json!({"error":"internal error"})),
+            _ => response(502, json!({"error":"chat unreachable"})),
+        },
     }
 }
 async fn missing() -> Response<Body> {
@@ -169,6 +234,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", config.port)).await?;
     let app = App {
+        grpc: Channels::open(&config)?,
         config: Arc::new(config),
         http: client::Http::new(),
     };

@@ -4,6 +4,13 @@ use crate::{
     chat_mcp::Mcp,
     chat_report as r, chat_tools as t,
     checks::millis,
+    grpc::{
+        self,
+        pb::{
+            self,
+            alerts_server::{Alerts, AlertsServer},
+        },
+    },
     push::{self, Error},
     util,
 };
@@ -22,6 +29,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+use tonic::service::Routes;
 /// Every message is a question for the model (the owner's ask, 2026-11-20: no more command words); without one
 /// configured, this is the answer.
 const NO_LLM: &str = "ยังไม่ได้เชื่อม LLM จึงยังตอบคำถามไม่ได้ ตั้งค่าได้ใน chat.env (Cloudflare Workers AI หรือเซิร์ฟเวอร์ที่ host เอง)";
@@ -200,6 +208,40 @@ impl App {
                 .execute("DELETE FROM push_subs WHERE endpoint=?", [endpoint])?;
         }
         Ok(status)
+    }
+    /// Post a status alert from health as a system message and push it; the same rules over HTTP and gRPC.
+    async fn alert(&self, secret: &str, alert: &Value) -> Result<(u16, Value), Error> {
+        if !util::secret(secret, &util::env("ALERT_SECRET", "")) {
+            return Ok((403, json!({"error":"forbidden"})));
+        }
+        self.post_alert(alert).await
+    }
+    async fn post_alert(&self, alert: &Value) -> Result<(u16, Value), Error> {
+        let (title, body) = match (alert["title"].as_str(), alert["body"].as_str()) {
+            (Some(t), Some(b))
+                if t.encode_utf16().count() <= 200 && b.encode_utf16().count() <= 500 =>
+            {
+                (t, b)
+            }
+            _ => return Ok((400, json!({"error":"bad alert"}))),
+        };
+        let msg = self.post(
+            "system",
+            &format!("{title}\n{body}\nดูรายละเอียด: https://status.chakkritton.com"),
+            Some(if alert["kind"] == "up" { "up" } else { "down" }),
+            &Value::Null,
+        )?;
+        let id = alert["id"]
+            .as_str()
+            .unwrap_or("x")
+            .chars()
+            .take(40)
+            .collect::<String>();
+        self.push_all(
+            json!({"title":title,"body":body,"url":"/#/chat","tag":format!("status-{id}")}),
+        )
+        .await;
+        Ok((200, json!({"ok":true,"id":msg["id"]})))
     }
     async fn push_all(&self, msg: Value) {
         let subs = self.subs().unwrap_or_default();
@@ -913,40 +955,12 @@ async fn handle(
             Ok(util::json(200, json!({"status":status})))
         }
         (Method::POST, "/chat/alert") => {
-            if !util::secret(
-                h.get("x-alert-secret")
-                    .and_then(|v| v.to_str().ok())
-                    .unwrap_or(""),
-                &util::env("ALERT_SECRET", ""),
-            ) {
-                return Ok(util::json(403, json!({"error":"forbidden"})));
-            }
-            let alert = &v["alert"];
-            let (title, body) = match (alert["title"].as_str(), alert["body"].as_str()) {
-                (Some(t), Some(b))
-                    if t.encode_utf16().count() <= 200 && b.encode_utf16().count() <= 500 =>
-                {
-                    (t, b)
-                }
-                _ => return Ok(util::json(400, json!({"error":"bad alert"}))),
-            };
-            let msg = a.post(
-                "system",
-                &format!("{title}\n{body}\nดูรายละเอียด: https://status.chakkritton.com"),
-                Some(if alert["kind"] == "up" { "up" } else { "down" }),
-                &Value::Null,
-            )?;
-            let id = alert["id"]
-                .as_str()
-                .unwrap_or("x")
-                .chars()
-                .take(40)
-                .collect::<String>();
-            a.push_all(
-                json!({"title":title,"body":body,"url":"/#/chat","tag":format!("status-{id}")}),
-            )
-            .await;
-            Ok(util::json(200, json!({"ok":true,"id":msg["id"]})))
+            let secret = h
+                .get("x-alert-secret")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            let (status, reply) = a.alert(secret, &v["alert"]).await?;
+            Ok(util::json(status, reply))
         }
         (Method::POST, "/chat") => {
             let text = v["text"].as_str().unwrap_or("").trim();
@@ -1015,7 +1029,43 @@ fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS digests(day TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS reports(month TEXT PRIMARY KEY,message_id INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY,p256dh TEXT NOT NULL,auth TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);")?;
     Ok(())
 }
-pub fn router() -> Result<Router, Error> {
+/// Health's alert relay over gRPC: unset fields reach `alert` as missing, as an HTTP body without them would.
+struct ChatAlerts(Arc<App>);
+#[tonic::async_trait]
+impl Alerts for ChatAlerts {
+    async fn send(
+        &self,
+        request: tonic::Request<pb::Alert>,
+    ) -> Result<tonic::Response<pb::AlertReply>, tonic::Status> {
+        let secret = grpc::secret_of(&request, "x-alert-secret");
+        let alert = alert_value(request.into_inner());
+        alert_answer(self.0.alert(&secret, &alert).await).map(tonic::Response::new)
+    }
+}
+/// The JSON alert HTTP callers send, without the fields left unset.
+fn alert_value(a: pb::Alert) -> Value {
+    let mut alert = json!({"kind": a.kind});
+    for (k, v) in [("id", a.id), ("title", a.title), ("body", a.body)] {
+        if let Some(v) = v {
+            alert[k] = Value::String(v);
+        }
+    }
+    alert
+}
+fn alert_answer(r: Result<(u16, Value), Error>) -> Result<pb::AlertReply, tonic::Status> {
+    match r {
+        Ok((200, v)) => Ok(pb::AlertReply {
+            message_id: v["id"].as_i64().unwrap_or(0),
+        }),
+        Ok((403, _)) => Err(tonic::Status::permission_denied("forbidden")),
+        Ok((400, _)) => Err(tonic::Status::invalid_argument("bad alert")),
+        _ => {
+            eprintln!("chat alert failed");
+            Err(tonic::Status::internal("internal error"))
+        }
+    }
+}
+pub fn router() -> Result<(Router, Routes), Error> {
     let readonly = util::env("CHAT_READ_ONLY", "") == "true";
     let path = util::env("CHAT_DB", "/data/chat.db");
     let db = if readonly {
@@ -1060,7 +1110,8 @@ pub fn router() -> Result<Router, Error> {
             }
         });
     }
-    Ok(Router::new().fallback(handler).with_state(a))
+    let routes = Routes::new(AlertsServer::new(ChatAlerts(a.clone())));
+    Ok((Router::new().fallback(handler).with_state(a), routes))
 }
 
 #[cfg(test)]
@@ -1161,6 +1212,50 @@ mod tests {
             llm,
             mcp: Mcp::from_spec("", |_| None),
         }
+    }
+    #[tokio::test]
+    async fn grpc_alerts_keep_the_http_rules() {
+        let a = Arc::new(app("http://127.0.0.1:9", None, "/nonexistent"));
+        // ALERT_SECRET is unset in tests: every caller is refused before anything is posted.
+        let request = grpc::with_secret(pb::Alert::default(), "x-alert-secret", "fixture").unwrap();
+        let denied = ChatAlerts(a.clone()).send(request).await.unwrap_err();
+        assert_eq!(denied.code(), tonic::Code::PermissionDenied);
+        let count = |sql: &str| {
+            a.db.locked()
+                .query_row(sql, [], |r| r.get::<_, i64>(0))
+                .unwrap()
+        };
+        assert_eq!(count("SELECT count(*) FROM messages"), 0);
+        let full = pb::Alert {
+            id: Some("weather".into()),
+            kind: "down".into(),
+            title: Some("fixture title".into()),
+            body: Some("fixture body".into()),
+        };
+        let v = alert_value(full.clone());
+        assert_eq!(
+            v,
+            json!({"id":"weather","kind":"down","title":"fixture title","body":"fixture body"})
+        );
+        // An empty title is a title; an unset one is missing, and refused as over HTTP.
+        let untitled = pb::Alert {
+            title: None,
+            ..full.clone()
+        };
+        let bad = alert_answer(a.post_alert(&alert_value(untitled)).await).unwrap_err();
+        assert_eq!(bad.code(), tonic::Code::InvalidArgument);
+        let empty = pb::Alert {
+            title: Some(String::new()),
+            ..full.clone()
+        };
+        assert!(alert_answer(a.post_alert(&alert_value(empty)).await).is_ok());
+        let reply = alert_answer(a.post_alert(&v).await).unwrap();
+        assert!(reply.message_id > 0);
+        assert_eq!(count("SELECT count(*) FROM messages"), 2);
+        assert_eq!(
+            count("SELECT count(*) FROM messages WHERE role='system' AND kind='down'"),
+            2
+        );
     }
     fn model(base: &str) -> Option<Llm> {
         Some(Llm::OpenAi {

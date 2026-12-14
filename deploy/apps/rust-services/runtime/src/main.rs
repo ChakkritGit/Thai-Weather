@@ -9,6 +9,7 @@ mod client;
 mod database;
 mod database_sql;
 mod dbgw;
+mod grpc;
 mod health;
 mod media;
 mod playback;
@@ -55,21 +56,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "analytics" => util::serve(port, analytics::router()?).await,
         "dbgw" => util::serve(port, dbgw::router()?).await,
         "backup" => util::serve(port, backup::router()?).await,
-        "rooms" => util::serve(port, rooms::router()).await,
-        "sync" => util::serve(port, sync::router()?).await,
+        "rooms" => {
+            let (router, routes) = rooms::router();
+            grpc::serve(port, router, routes).await
+        }
+        "sync" => {
+            let (router, routes) = sync::router()?;
+            grpc::serve(port, router, routes).await
+        }
         "chat" => {
-            util::serve(
-                port,
-                chat::router().map_err(|e| -> Box<dyn std::error::Error> { e })?,
-            )
-            .await
+            let (router, routes) =
+                chat::router().map_err(|e| -> Box<dyn std::error::Error> { e })?;
+            grpc::serve(port, router, routes).await
         }
         "reminders" => {
-            util::serve(
-                port,
-                reminders::router().map_err(|e| -> Box<dyn std::error::Error> { e })?,
-            )
-            .await
+            let (router, routes) =
+                reminders::router().map_err(|e| -> Box<dyn std::error::Error> { e })?;
+            grpc::serve(port, router, routes).await
         }
         "portfolio-api" => util::serve(port, portfolio_api::router()).await,
         "weather-web-api" => util::serve(port, weather_web::router()).await,

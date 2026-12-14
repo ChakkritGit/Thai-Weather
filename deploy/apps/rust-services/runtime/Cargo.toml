@@ -34,6 +34,10 @@ aes-gcm = "=0.11.1"
 hkdf = "=0.13.0"
 tokio-postgres = "=0.7.18"
 tokio-util = { version = "=0.7.20", features = ["io"] }
+# gRPC between the native services (proto/internal.proto; generated code in src/pb, see proto/generate.sh)
+tonic = { version = "=0.14.9", default-features = false, features = ["codegen", "server", "channel", "router"] }
+tonic-prost = "=0.14.9"
+prost = "=0.14.6"
 
 [profile.release]
 lto = "thin"

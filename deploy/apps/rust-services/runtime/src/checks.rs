@@ -1,11 +1,13 @@
 use crate::{
     client::{Failure, Http},
+    grpc,
     health::Config,
 };
 use axum::http::{HeaderMap, HeaderValue, Method};
 use serde::Serialize;
 use serde_json::Value;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use tonic::{Code, transport::Channel};
 
 pub fn millis() -> i64 {
     SystemTime::now()
@@ -42,7 +44,8 @@ pub fn fresh(value: &Value, now: i64) -> bool {
         .map(|t| t.timestamp_millis())
         .is_some_and(|t| t <= now + 300_000 && now - t <= 26 * 3_600_000)
 }
-pub async fn simple(http: &Http, config: &Config, music: bool) -> Check {
+/// Rooms or Drive Music sync, over gRPC when `grpc` is given.
+pub async fn simple(http: &Http, config: &Config, grpc: Option<&Channel>, music: bool) -> Check {
     let mut result = Check::new(if music { "musicsync" } else { "rooms" });
     let url = format!(
         "{}{}",
@@ -54,6 +57,22 @@ pub async fn simple(http: &Http, config: &Config, music: bool) -> Check {
             tokio::time::sleep(config.retry_delay).await;
         }
         let t = Instant::now();
+        if let Some(channel) = grpc {
+            result.ok = grpc::status(channel, None, config.probe_timeout)
+                .await
+                .is_ok_and(|r| {
+                    r.ok && if music {
+                        r.service == "drive-music-sync" && r.protocol == 2
+                    } else {
+                        r.service == "rooms"
+                    }
+                });
+            result.ms = t.elapsed().as_millis() as u64;
+            if result.ok {
+                break;
+            }
+            continue;
+        }
         let r = http
             .request(
                 Method::GET,
@@ -85,7 +104,52 @@ pub async fn simple(http: &Http, config: &Config, music: bool) -> Check {
     }
     result
 }
-pub async fn reminders(http: &Http, config: &Config) -> Check {
+/// One reminders status answer: a transport failure, a refused call, or the body (None when unreadable).
+enum Answer {
+    Failed(Failure),
+    Refused(u16),
+    LastRun(Option<Value>),
+}
+async fn ask_reminders(
+    http: &Http,
+    config: &Config,
+    grpc: Option<&Channel>,
+    headers: &HeaderMap,
+) -> Answer {
+    if let Some(channel) = grpc {
+        return match grpc::status(channel, Some(&config.status_secret), config.probe_timeout).await
+        {
+            // lastRun null over HTTP is an unset last_run here: both read as a stale heartbeat
+            Ok(r) => Answer::LastRun(Some(r.last_run.map_or(Value::Null, Value::String))),
+            Err(s) => match s.code() {
+                Code::DeadlineExceeded => Answer::Failed(Failure::Timeout),
+                Code::Unavailable => Answer::Failed(Failure::Network),
+                c => Answer::Refused(grpc::http_status(c)),
+            },
+        };
+    }
+    match http
+        .request(
+            Method::POST,
+            &config.reminders,
+            headers.clone(),
+            br#"{"health":true}"#.to_vec(),
+            config.probe_timeout,
+        )
+        .await
+    {
+        Err(f) => Answer::Failed(f),
+        Ok(r) if !(200..300).contains(&r.status) => Answer::Refused(r.status),
+        Ok(r) => Answer::LastRun(
+            serde_json::from_slice::<Value>(&r.body)
+                .ok()
+                .and_then(|v| v.as_object().cloned())
+                .and_then(|v| v.get("lastRun").cloned()),
+        ),
+    }
+}
+/// Reminders' last run, over gRPC when `grpc` is given.
+pub async fn reminders(http: &Http, config: &Config, grpc: Option<&Channel>) -> Check {
     let mut result = Check::new("reminders");
     let mut headers = HeaderMap::new();
     headers.insert("content-type", HeaderValue::from_static("application/json"));
@@ -100,37 +164,24 @@ pub async fn reminders(http: &Http, config: &Config) -> Check {
             tokio::time::sleep(config.retry_delay).await;
         }
         let t = Instant::now();
-        let r = http
-            .request(
-                Method::POST,
-                &config.reminders,
-                headers.clone(),
-                br#"{"health":true}"#.to_vec(),
-                config.probe_timeout,
-            )
-            .await;
+        let r = ask_reminders(http, config, grpc, &headers).await;
         result.ok = false;
         result.reason = None;
         result.http_status = None;
         match r {
-            Err(Failure::Timeout) => result.reason = Some("timeout"),
-            Err(Failure::Network) => result.reason = Some("network"),
-            Ok(r) if !(200..300).contains(&r.status) => {
+            Answer::Failed(Failure::Timeout) => result.reason = Some("timeout"),
+            Answer::Failed(Failure::Network) => result.reason = Some("network"),
+            Answer::Refused(status) => {
                 result.reason = Some("http-error");
-                result.http_status = Some(r.status);
+                result.http_status = Some(status);
             }
-            Ok(r) => match serde_json::from_slice::<Value>(&r.body)
-                .ok()
-                .and_then(|v| v.as_object().cloned())
-            {
-                Some(v) if v.contains_key("lastRun") => {
-                    result.ok = fresh(&v["lastRun"], millis());
-                    if !result.ok {
-                        result.reason = Some("heartbeat-stale");
-                    }
+            Answer::LastRun(Some(at)) => {
+                result.ok = fresh(&at, millis());
+                if !result.ok {
+                    result.reason = Some("heartbeat-stale");
                 }
-                _ => result.reason = Some("invalid-response"),
-            },
+            }
+            Answer::LastRun(None) => result.reason = Some("invalid-response"),
         }
         result.ms = t.elapsed().as_millis() as u64;
         let transient = matches!(result.reason, Some("timeout" | "network"))
@@ -207,6 +258,49 @@ mod tests {
         assert_eq!(c[2].health, Some("healthy"));
         assert_eq!(c[3].health, Some("unhealthy"));
         assert_eq!(snapshot(""), (0, Vec::new()));
+    }
+    #[tokio::test]
+    async fn grpc_checks_read_like_the_http_ones() {
+        use crate::grpc::{pb::StatusReply, testing::probe};
+        let mut config = Config::load().unwrap();
+        config.status_secret = "fixture".into();
+        config.probe_timeout = std::time::Duration::from_secs(5);
+        config.retry_delay = std::time::Duration::from_millis(10);
+        let http = Http::new();
+        let reply = |service: &str, protocol, last_run: Option<String>| {
+            Ok(StatusReply {
+                service: service.into(),
+                ok: true,
+                protocol,
+                last_run,
+            })
+        };
+        let rooms = probe(reply("rooms", 0, None)).await;
+        assert!(simple(&http, &config, Some(&rooms), false).await.ok);
+        // The rooms answer is not Drive Music sync's (service and protocol 2 are both required).
+        assert!(!simple(&http, &config, Some(&rooms), true).await.ok);
+        let sync = probe(reply("drive-music-sync", 2, None)).await;
+        assert!(simple(&http, &config, Some(&sync), true).await.ok);
+        let now = chrono::DateTime::from_timestamp_millis(millis())
+            .unwrap()
+            .to_rfc3339();
+        let fresh = probe(reply("push-reminders", 0, Some(now))).await;
+        let c = reminders(&http, &config, Some(&fresh)).await;
+        assert!(c.ok && c.reason.is_none());
+        let never = probe(reply("push-reminders", 0, None)).await;
+        assert_eq!(
+            reminders(&http, &config, Some(&never)).await.reason,
+            Some("heartbeat-stale")
+        );
+        let refused = probe(Err(Code::PermissionDenied)).await;
+        let c = reminders(&http, &config, Some(&refused)).await;
+        assert_eq!((c.reason, c.http_status), (Some("http-error"), Some(403)));
+        let closed = grpc::channel("http://127.0.0.1:9").unwrap();
+        assert_eq!(
+            reminders(&http, &config, Some(&closed)).await.reason,
+            Some("network")
+        );
+        assert!(!simple(&http, &config, Some(&closed), false).await.ok);
     }
     #[test]
     fn reminder_freshness_boundaries_future_skew_and_invalid_values() {

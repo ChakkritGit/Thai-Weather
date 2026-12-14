@@ -26,6 +26,27 @@ python3 ../../../../backend/scripts/audit_rust_lock.py --added-on 2026-10-20 --l
 HTTP fixture writes and alerts use temporary directories and fake local servers.
 Never test real alerts, chat, notifications or production uploads.
 
+## gRPC between services
+
+`proto/internal.proto` defines two services, carried over h2c on the internal Docker networks only (no
+published port, no Cloudflare or NPM route):
+
+- `Probe.Status`: rooms (9787), sync (9788) and reminders (9792) report their state to health. Reminders
+  asks for `x-status-secret` metadata (STATUS_SECRET) and answers the last run's heartbeat.
+- `Alerts.Send`: health relays the status Worker's alerts to chat (9795) with `x-alert-secret` metadata
+  (ALERT_SECRET). Chat applies the same checks as `POST /chat/alert`.
+
+A service opens its gRPC port only when `GRPC_PORT` is set; health calls a target over gRPC only when
+`ROOMS_GRPC`, `SYNC_GRPC`, `REMINDERS_GRPC` or `ALERT_GRPC` names it, otherwise over HTTP as before. Health's
+own answer (`/health`, `/alert`) keeps the same JSON either way: gRPC codes map back to the HTTP statuses
+and reasons it has always reported. To go back to HTTP for one target, remove its `*_GRPC` line and recreate
+health. The HTTP routes are kept, so callers outside health are not affected.
+
+`src/pb/internal.rs` is generated and committed; after editing the proto run `proto/generate.sh` on a Docker
+host (protoc and tonic-prost-build 0.14.9 only inside a throwaway container). Crates added on 2026-12-14:
+tonic/tonic-prost 0.14.9 and prost 0.14.6, with indexmap held at 2.14.2 and tracing-attributes at 0.1.31
+by the 14-day rule.
+
 ## Deployment
 
 From `deploy/apps`, `./build.sh rust` builds `apps-rust:local`: static glibc,

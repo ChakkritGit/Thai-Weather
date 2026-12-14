@@ -1,0 +1,40 @@
+// Calls between the native services inside the VPS (h2c on the internal Docker networks only).
+// Regenerate src/pb/internal.rs with proto/generate.sh after any change here.
+syntax = "proto3";
+
+package chakkritton.internal.v1;
+
+// A service's own state, asked by health every probe.
+service Probe {
+  rpc Status(StatusRequest) returns (StatusReply);
+}
+
+message StatusRequest {}
+
+message StatusReply {
+  // "rooms", "drive-music-sync" or "push-reminders"
+  string service = 1;
+  bool ok = 2;
+  // Drive Music's sync protocol; 0 elsewhere
+  uint32 protocol = 3;
+  // Reminders only: RFC 3339 time of the last run, unset when none was recorded
+  optional string last_run = 4;
+}
+
+// Status alerts health relays from the status Worker into Dock's chat.
+service Alerts {
+  rpc Send(Alert) returns (AlertReply);
+}
+
+// Unset fields stay apart from empty ones: chat refuses an alert without a title or body, as over HTTP.
+message Alert {
+  optional string id = 1;
+  // "up" or "down"
+  string kind = 2;
+  optional string title = 3;
+  optional string body = 4;
+}
+
+message AlertReply {
+  int64 message_id = 1;
+}

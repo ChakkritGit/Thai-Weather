@@ -37,15 +37,16 @@ pub fn json(status: u16, value: serde_json::Value) -> Response<Body> {
         .body(Body::from(serde_json::to_vec(&value).unwrap()))
         .unwrap()
 }
+/// Resolve on SIGTERM or Ctrl-C.
+pub async fn terminated() {
+    let mut term =
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM");
+    tokio::select! { _=tokio::signal::ctrl_c()=>{}, _=term.recv()=>{} }
+}
 pub async fn serve(port: u16, router: Router) -> Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     axum::serve(listener, router)
-        .with_graceful_shutdown(async {
-            let mut term =
-                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-                    .expect("SIGTERM");
-            tokio::select! { _=tokio::signal::ctrl_c()=>{}, _=term.recv()=>{} }
-        })
+        .with_graceful_shutdown(terminated())
         .await?;
     Ok(())
 }

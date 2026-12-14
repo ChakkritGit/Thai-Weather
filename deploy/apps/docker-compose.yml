@@ -184,6 +184,7 @@ services:
     command: ["rooms"]
     environment:
       PORT: "8787"
+      GRPC_PORT: "9787"   # Probe for health (runtime/proto/internal.proto), internal networks only
       PATH_PREFIX: /rooms
     networks: [proxy, apps]
     healthcheck:
@@ -200,6 +201,7 @@ services:
     depends_on: [rooms]
     environment:
       PORT: "8788"
+      GRPC_PORT: "9788"
       SYNC_DB: /data/sync.db
     env_file: ${ENVS:-/opt/apps/env}/sync.env
     volumes:
@@ -225,6 +227,11 @@ services:
       SYNC_URL: http://apps-sync:8788
       REMINDERS_URL: http://apps-reminders:8792/
       ALERT_URL: http://apps-chat:8795/chat/alert
+      # gRPC (h2c) in place of the HTTP calls above; drop a line to go back to HTTP for that target
+      ROOMS_GRPC: http://apps-rooms:9787
+      SYNC_GRPC: http://apps-sync:9788
+      REMINDERS_GRPC: http://apps-reminders:9792
+      ALERT_GRPC: http://apps-chat:9795
     env_file: ${ENVS:-/opt/apps/env}/health.env
     volumes:
       - /run/apps-health:/host:ro
@@ -388,6 +395,7 @@ services:
     env_file: ${ENVS:-/opt/apps/env}/reminders.env
     environment:
       PORT: "8792"
+      GRPC_PORT: "9792"
       DB_URL: http://apps-dbgw:8791
     read_only: true
     cap_drop: [ALL]
@@ -498,6 +506,7 @@ services:
         required: false
     environment:
       PORT: "8795"
+      GRPC_PORT: "9795"   # Alerts from health
       CHAT_DB: /data/chat.db
       TZ: Asia/Bangkok
     # The chat model's tools read the containers' snapshot (the same one health reads) and the owner's skills

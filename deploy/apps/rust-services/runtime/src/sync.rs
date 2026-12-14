@@ -1,4 +1,8 @@
 //! Party Play protocol 2: JWT-isolated rooms, leases, handoff fencing and SQLite playback.
+use crate::grpc::pb::{
+    self,
+    probe_server::{Probe, ProbeServer},
+};
 use crate::util::Locked;
 use crate::{checks::millis, playback as p, util};
 use axum::{
@@ -24,6 +28,7 @@ use std::{
     time::Duration,
 };
 use tokio::sync::{Notify, mpsc};
+use tonic::service::Routes;
 const LEASE: i64 = 90_000;
 const HEARTBEAT: i64 = 2500;
 const HANDOFF: i64 = 2000;
@@ -687,7 +692,23 @@ async fn issue_token(
         .insert("cache-control", "private, no-store".parse().unwrap());
     r
 }
-pub fn router() -> Result<Router, Box<dyn std::error::Error>> {
+/// Drive Music sync's Probe answer: the same state as GET /health.
+struct SyncProbe(Arc<Hub>);
+#[tonic::async_trait]
+impl Probe for SyncProbe {
+    async fn status(
+        &self,
+        _: tonic::Request<pb::StatusRequest>,
+    ) -> Result<tonic::Response<pb::StatusReply>, tonic::Status> {
+        Ok(tonic::Response::new(pb::StatusReply {
+            service: "drive-music-sync".into(),
+            ok: !self.0.secret.is_empty(),
+            protocol: 2,
+            last_run: None,
+        }))
+    }
+}
+pub fn router() -> Result<(Router, Routes), Box<dyn std::error::Error>> {
     let readonly = util::env("SYNC_READ_ONLY", "") == "true";
     let path = util::env("SYNC_DB", "/data/sync.db");
     let db = if readonly {
@@ -741,12 +762,14 @@ pub fn router() -> Result<Router, Box<dyn std::error::Error>> {
             }
         }
     });
-    Ok(Router::new()
+    let routes = Routes::new(ProbeServer::new(SyncProbe(hub.clone())));
+    let router = Router::new()
         .route("/internal/token", axum::routing::post(issue_token))
         .route("/health", get(health))
         .route("/health/", get(health))
         .fallback(upgrade)
-        .with_state(hub))
+        .with_state(hub);
+    Ok((router, routes))
 }
 
 #[cfg(test)]

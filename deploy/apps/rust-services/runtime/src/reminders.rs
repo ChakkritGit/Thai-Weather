@@ -2,6 +2,13 @@
 use crate::{
     chat_report as r,
     checks::millis,
+    grpc::{
+        self,
+        pb::{
+            self,
+            probe_server::{Probe, ProbeServer},
+        },
+    },
     push::{self, Error},
     util,
 };
@@ -22,6 +29,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
+use tonic::service::Routes;
 struct App {
     client: reqwest::Client,
     push_client: reqwest::Client,
@@ -599,7 +607,34 @@ async fn handler(State(a): State<Arc<App>>, method: Method, h: HeaderMap, b: Byt
     );
     res
 }
-pub fn router() -> Result<Router, Error> {
+/// Reminders' Probe answer for health: the last run's heartbeat, behind STATUS_SECRET (x-status-secret), like
+/// the HTTP status POST.
+struct RemindersProbe(Arc<App>);
+#[tonic::async_trait]
+impl Probe for RemindersProbe {
+    async fn status(
+        &self,
+        request: tonic::Request<pb::StatusRequest>,
+    ) -> Result<tonic::Response<pb::StatusReply>, tonic::Status> {
+        let given = grpc::secret_of(&request, "x-status-secret");
+        if !util::secret(&given, &util::env("STATUS_SECRET", "")) {
+            return Err(tonic::Status::permission_denied("forbidden"));
+        }
+        match self.0.heartbeat().await {
+            Ok(last_run) => Ok(tonic::Response::new(pb::StatusReply {
+                service: "push-reminders".into(),
+                ok: true,
+                protocol: 0,
+                last_run,
+            })),
+            Err(_) => {
+                eprintln!("reminders status failed");
+                Err(tonic::Status::internal("failed"))
+            }
+        }
+    }
+}
+pub fn router() -> Result<(Router, Routes), Error> {
     let a = Arc::new(App {
         client: reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
@@ -620,17 +655,35 @@ pub fn router() -> Result<Router, Error> {
             }
         });
     }
-    Ok(Router::new()
+    let routes = Routes::new(ProbeServer::new(RemindersProbe(a.clone())));
+    let router = Router::new()
         .route(
             "/health",
             axum::routing::get(|| async { util::json(200, json!({"ok":true})) }),
         )
         .route("/", axum::routing::any(handler))
-        .with_state(a))
+        .with_state(a);
+    Ok((router, routes))
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn grpc_status_refuses_a_wrong_secret_before_the_database() {
+        let probe = RemindersProbe(Arc::new(App {
+            client: reqwest::Client::new(),
+            push_client: reqwest::Client::new(),
+            jobs_disabled: true,
+            run_lock: tokio::sync::Mutex::new(()),
+        }));
+        // STATUS_SECRET is unset in tests, so every secret, the empty one too, is refused without a request.
+        for given in ["", "fixture"] {
+            let request =
+                grpc::with_secret(pb::StatusRequest {}, "x-status-secret", given).unwrap();
+            let denied = probe.status(request).await.unwrap_err();
+            assert_eq!(denied.code(), tonic::Code::PermissionDenied);
+        }
+    }
     #[test]
     fn schedule_months_and_messages() {
         let at = |s: &str| {

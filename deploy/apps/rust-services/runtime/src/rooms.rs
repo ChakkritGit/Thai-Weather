@@ -1,4 +1,8 @@
 //! Yjs v1 wire-compatible relay. Empty rooms and cursor ownership stay ephemeral.
+use crate::grpc::pb::{
+    self,
+    probe_server::{Probe, ProbeServer},
+};
 use crate::util::Locked;
 use crate::{checks::millis, util};
 use axum::{
@@ -21,6 +25,7 @@ use std::{
     time::Duration,
 };
 use tokio::sync::mpsc;
+use tonic::service::Routes;
 use yrs::{
     Doc, ReadTxn, Subscription, Transact,
     encoding::read::Cursor,
@@ -305,7 +310,22 @@ async fn health(State(hub): State<Arc<Hub>>) -> Response {
         .body(axum::body::Body::from("ok\n"))
         .unwrap()
 }
-pub fn router() -> Router {
+/// Rooms' Probe answer: up whenever the process answers.
+struct RoomsProbe;
+#[tonic::async_trait]
+impl Probe for RoomsProbe {
+    async fn status(
+        &self,
+        _: tonic::Request<pb::StatusRequest>,
+    ) -> Result<tonic::Response<pb::StatusReply>, tonic::Status> {
+        Ok(tonic::Response::new(pb::StatusReply {
+            service: "rooms".into(),
+            ok: true,
+            ..Default::default()
+        }))
+    }
+}
+pub fn router() -> (Router, Routes) {
     let hub = Arc::new(Hub {
         rooms: Mutex::new(HashMap::new()),
         bytes: AtomicUsize::new(0),
@@ -322,11 +342,12 @@ pub fn router() -> Router {
             }
         }
     });
-    Router::new()
+    let router = Router::new()
         .route("/__health", get(health))
         .route("/__health/", get(health))
         .fallback(upgrade)
-        .with_state(hub)
+        .with_state(hub);
+    (router, Routes::new(ProbeServer::new(RoomsProbe)))
 }
 #[cfg(test)]
 mod tests {
