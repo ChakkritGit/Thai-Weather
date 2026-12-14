@@ -273,7 +273,7 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   See §9 and `deploy/apps/rust-services/runtime/README.md` for boundaries/deploy order.
 - **gRPC pilot live (2026-12-14):** health's calls to rooms, sync, reminders and chat (alerts) go over gRPC
   (h2c, internal networks; `deploy/apps/rust-services/runtime/README.md`). The owner chose Rust-to-Rust first;
-  next steps, only if asked: Next to Rust, then the weather API's Python worker. Browsers stay on HTTP/JSON.
+  next steps, only if asked: Next to Rust (the Python worker's socket costs 0.5 ms a call: not worth gRPC). Browsers stay on HTTP/JSON.
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
@@ -1709,6 +1709,17 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   health's checks ok before and after. apps-backup keeps its own image (no change there). Rollback:
   `apps-rust:rollback-20261214` retagged to `:local` and the same recreate order, or just drop the `*_GRPC` lines and
   recreate health; remove the tag with the 12-11 ones.
+- 2026-12-14, later: WebProfile ae0d8a4 (owner chose the recommended fix for the Firefox genie drag): the page copy
+  under a bar panel is flattened (`data-flat`, blur kept, lens filter off) while the genie moves and the lens's
+  displacement grows back over 250 ms at rest, in Firefox and Safari; Chromium unchanged. Live check (Playwright
+  Firefox and WebKit, weather card): flat mid-genie, full scale (276) at rest. The 144 Hz gain could not be measured
+  again (the lab window ran at 60 Hz, and a forced 144 Hz refresh driver showed 7 ms either way); it rests on the
+  12-13 measurement with the same filter off (14 -> 7 ms). The lab Firefox copies had lost files to /tmp cleaning:
+  remade (`ff162` from /Applications, `ffapp` from Playwright's firefox-1543, each with its own Name/Profile in
+  `Contents/Resources/browser/application.ini`).
+  gRPC next step measured, read-only, inside thai-weather-api: a worker socket round trip costs 0.5 ms (p90 0.8) for
+  an op refused at once; alerts 5 ms, forecast 12 ms, point 20 ms, almost all of it the products' own work. The
+  framed binary Unix socket leaves gRPC nothing to win there; not pursued.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
