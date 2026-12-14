@@ -271,7 +271,9 @@ container as the server down: a Dock alert and a push, 2026-12-07):
 - **All ten standalone Bun → Rust ports are complete and deployed.** The five web
   apps retain Next/Bun and now call native Rust for their formerly Elysia-owned APIs.
   See §9 and `deploy/apps/rust-services/runtime/README.md` for boundaries/deploy order.
-- **gRPC is deferred** at the owner's request; use HTTP/2 when that separate work resumes.
+- **gRPC pilot live (2026-12-14):** health's calls to rooms, sync, reminders and chat (alerts) go over gRPC
+  (h2c, internal networks; `deploy/apps/rust-services/runtime/README.md`). The owner chose Rust-to-Rust first;
+  next steps, only if asked: Next to Rust, then the weather API's Python worker. Browsers stay on HTTP/JSON.
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
@@ -1693,6 +1695,20 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   restarted, no reboot. npm audit (production) 0 in all seven web projects; OSV over every Cargo.lock and the API's
   requirements: only two informational "unmaintained" notices in the runtime (chrono, RUSTSEC-2026-0543; smallstr,
   RUSTSEC-2026-0215, transitive), no fix to take.
+- 2026-12-14 (owner: "ยกเลิก Test Lab และทำ gRPC ต่อ", then chose "Rust คุยกับ Rust ก่อน"): Test Lab dropped
+  (WebProfile's empty lab-2027 branch deleted; the concept artifact stays private). c432dfa: gRPC pilot.
+  `proto/internal.proto` has Probe.Status (rooms 9787, sync 9788, reminders 9792 with x-status-secret) and
+  Alerts.Send (chat 9795 with x-alert-secret); servers open GRPC_PORT beside HTTP, health uses gRPC for each
+  `*_GRPC` target, and its `/health` and `/alert` answers keep their JSON (gRPC codes map to the old statuses and
+  reasons). Generated code committed (`proto/generate.sh`: protoc only in a throwaway container). Checks in a
+  throwaway rust:1.90.0 container: fmt, clippy -D warnings, 41 unit tests (4 new gRPC ones), http/gateway/web_api
+  contracts (backup_contract needs the whole repo, not run). A candidate set on an internal network with temp data
+  and fixture secrets answered the same over gRPC and HTTP (checks, alert 200, missing title 400, rooms down).
+  Rolled out at about 15:55 Bangkok: rooms, sync, reminders, chat, then health by rollout.sh (gRPC connections seen
+  on 9787/9788/9792; chat listening on 9795), then the other apps-rust users and weather-web-api. 31/31 healthy;
+  health's checks ok before and after. apps-backup keeps its own image (no change there). Rollback:
+  `apps-rust:rollback-20261214` retagged to `:local` and the same recreate order, or just drop the `*_GRPC` lines and
+  recreate health; remove the tag with the 12-11 ones.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
