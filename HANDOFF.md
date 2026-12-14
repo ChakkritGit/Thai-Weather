@@ -1683,6 +1683,12 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
     `thai-weather-api:rollback-20261211c`, `apps-rust`, `apps-backup`, `symos-accounts`, `dock-metrics`
     `:rollback-20261211b`, `portainer/portainer-ce:rollback-20261211`; remove all of today's tags and the Portainer
     tarball after a week.
+- 2026-12-14 (owner: "เช็คอัปเดท dock ให้ที"): host had 12 pending, none from the security pocket: gnupg
+  2.4.4-2ubuntu17.7 (11 packages) and landscape-common 26.02.2-0ubuntu1~24.04.1, both out of phasing now.
+  `apt-get --with-new-pkgs upgrade` with `NEEDRESTART_MODE=l`, `updates-available` regenerated (0), no reboot needed,
+  unattended-upgrades restarted (needrestart clean), 31/31 containers, none unhealthy. Nightly scan of 12-14: 0
+  fixable CRITICAL/HIGH except Portainer 2.45.5 (still the newest LTS): 5 fixable HIGH, now docker/cli 28.5.1,
+  go-archive 0.1.0, buildkit 0.25.1 x2 and go-openapi swag/yamlutils 0.25.5; wait for an LTS that bundles them.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
