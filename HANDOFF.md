@@ -345,6 +345,29 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Thai Weather: saved places, PM2.5 alerts, morning summary (2026-12-15, Claude)
+
+The owner picked three features: PM2.5 alerts, several saved places, a morning summary. Done in 4facca9:
+
+- **Places** (web): up to 5 per browser in localStorage `thwx.places` (the old one-place `thwx.push` is read once
+  and removed). The alerts page (`/alerts#notifications`) lists, adds, edits and removes them; the home page shows
+  today at each place (`MyPlaces`, live `/api/v1/forecast`); the map's point panel links to save or manage the spot.
+  Places without alerts never leave the browser.
+- **Push store** (`backend/app/push/store.py`): a device (endpoint) now has a `places` table (max 5). A device from
+  before becomes one place whose id is the device id, so its tags and cooldowns carry over. `store.all()` returns one
+  `Subscription` per place (`id` = place, `device` = subscription row). The subscribe API takes
+  `{subscription, prefs: {quiet_start, quiet_end, morning_at}, places: [{lat, lon, label, prefs}]}` and still accepts the
+  old `lat`/`lon`/`label`/`prefs` body. The 4 KB body limit in the Rust API is why the limit is 5.
+- **PM2.5** (`push/pm.py`): 18:00-22:00 Bangkok, when tomorrow's 24 h mean of the SILAM field adjusted to Air4Thai
+  (`Services.pm_field`) reaches level 4 (> 37.5 ug/m3); tier 2 above 75. Once an evening (20 h cooldown, a worse level
+  still goes out), quiet hours apply, field must be under 9 h old.
+- **Morning summary** (`push/morning.py`): at the device's `morning_at` (05:00-09:00 in the UI, default 06:30), within
+  an hour, once a day, even inside quiet hours; from the latest run (temperature range for the rest of today, rain
+  window by the icon rules, heat index from 41 C, PM2.5 mean). Skipped while the run is stale.
+- Both run in the push worker's 5-minute loop next to heat (`last_pm_run`, `last_morning_run` in push status).
+- Tests: `tests/test_push_places.py` + an HTTP case in `test_push.py`; frontend `push.test.ts`. No real push was sent;
+  the live check covered the UI only (subscribe calls blocked).
+
 ### Portfolio: water wake, warm paper, black hole artwork, accent colours (2026-12-07, Claude)
 
 The owner asked for: the hero pattern to tear like a stick through water under the mouse; light mode on warm paper
