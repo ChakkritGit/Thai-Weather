@@ -94,6 +94,13 @@ def _bilinear(fl: Field, t: int, lat: float, lon: float) -> float | None:
     )
 
 
+def point_series(fl: Field, lat: float, lon: float) -> list[float] | None:
+    """Hourly µg/m³ at a point (bilinear), or None outside the field."""
+    if _bilinear(fl, 0, lat, lon) is None:
+        return None
+    return [_bilinear(fl, t, lat, lon) for t in range(len(fl.times))]
+
+
 def adjust(
     fl: Field, stations: list[tuple[float, float, float, datetime]], now: datetime | None = None
 ) -> tuple[Field, int]:

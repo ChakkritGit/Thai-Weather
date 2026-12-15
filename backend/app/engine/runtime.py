@@ -48,7 +48,7 @@ class Services(SimpleNamespace):
             raise RuntimeError("another numerical worker owns this data directory") from None
         self._lease = lease
         if self.settings.push_enabled:
-            self.push = PushService(self.settings, self.nowcast, latest_run=self.store.latest)
+            self.push = PushService(self.settings, self.nowcast, latest_run=self.store.latest, pm_field=self.pm_field)
         if self.settings.extras_enabled:
             self.met = MetClient()
             self.air = AirService()
@@ -60,6 +60,15 @@ class Services(SimpleNamespace):
         if self.push is not None:
             self.push.start()
         self._started = True
+
+    def pm_field(self):
+        """The PM2.5 forecast adjusted to the latest station readings, with its fetch time (for push)."""
+        from ..extras.pmforecast import adjust
+
+        if self.pm is None or self.pm.field is None or self.pm.updated is None:
+            return None
+        readings = [(r.lat, r.lon, r.pm25, r.time) for r in self.air.readings] if self.air else []
+        return adjust(self.pm.field, readings)[0], self.pm.updated
 
     def close(self) -> None:
         self.refresher.stop(wait=True)

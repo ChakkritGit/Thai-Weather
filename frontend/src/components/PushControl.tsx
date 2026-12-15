@@ -4,8 +4,18 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Switch } from 'glisse';
 import '@/design/push.css';
 import { api } from '../lib/api';
-import { anyAlert, DEFAULT_PREFS, quietLabel, roundCoord, type PushPrefs } from '../lib/push';
-import type { PushController, PushError } from '../lib/usePush';
+import {
+  DEFAULT_ALERTS,
+  NO_ALERTS,
+  clockLabel,
+  quietLabel,
+  randomId,
+  roundCoord,
+  type DeviceSettings,
+  type PlaceAlerts,
+  type SavedPlace,
+} from '../lib/push';
+import type { PlacesController, PushError } from '../lib/usePush';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/dict';
 
@@ -20,6 +30,18 @@ const ERRORS: Record<PushError, DictKey> = {
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+/** 05:00 to 09:00 every half hour */
+const MORNING = Array.from({ length: 9 }, (_, i) => 5 * 60 + i * 30);
+
+/** The alert switches, in the order they are shown, with their full and short names. */
+export const ALERTS: { key: keyof PlaceAlerts; label: DictKey; chip: DictKey }[] = [
+  { key: 'storm', label: 'pushStorm', chip: 'chipStorm' },
+  { key: 'heavy_rain', label: 'pushHeavy', chip: 'chipHeavy' },
+  { key: 'cyclone', label: 'pushCyclone', chip: 'chipCyclone' },
+  { key: 'heat', label: 'pushHeat', chip: 'chipHeat' },
+  { key: 'pm25', label: 'pushPm', chip: 'chipPm' },
+  { key: 'morning', label: 'pushMorning', chip: 'chipMorning' },
+];
 
 export function Bell() {
   return (
@@ -29,32 +51,60 @@ export function Bell() {
   );
 }
 
+export function PushMessage({ error }: { error: PushError | null }) {
+  const { t } = useT();
+  if (!error) return null;
+  return (
+    <p className="push-msg" data-kind="error" role="alert">
+      {t(ERRORS[error])}
+    </p>
+  );
+}
+
+/** Why the alert switches are unavailable on this device (null when they work). */
+export function PushNote({ push }: { push: PlacesController }) {
+  const { t } = useT();
+  if (push.support === 'ios-install') {
+    return (
+      <div className="push-box">
+        <p className="push-title">
+          <Bell /> {t('pushIos')}
+        </p>
+        <p className="push-note">{t('pushIosHow')}</p>
+      </div>
+    );
+  }
+  if (push.support === 'denied') return <p className="push-note">{t('pushDenied')}</p>;
+  if (push.support === 'unsupported') return <p className="push-note">{t('pushUnsupported')}</p>;
+  return null;
+}
+
 /**
- * "Alert me when a storm / heavy rain / cyclone / dangerous heat is due at this spot" – Web Push opt-in.
- * One subscription per device: it is tied to one saved location, which can be moved here.
- * The controller is passed in so the alerts page shares one `usePush` with its location picker.
- * Nothing is saved (and no permission asked) until the user submits the form.
+ * Add or edit one saved place: its name and what it alerts for. Nothing is saved (and no permission asked)
+ * until the form is submitted; the switches are off where this device cannot receive push.
  */
-export function PushControl({ lat, lon, push }: { lat: number; lon: number; push: PushController }) {
+export function PlaceForm({
+  lat,
+  lon,
+  place,
+  push,
+  onDone,
+}: {
+  lat: number;
+  lon: number;
+  place?: SavedPlace;
+  push: PlacesController;
+  onDone: () => void;
+}) {
   const { t, lang, pick } = useT();
-  const { stored, support, busy, error } = push;
   const uid = useId();
+  const canPush = push.support === 'ready';
+  const [label, setLabel] = useState(place?.label ?? '');
+  const [alerts, setAlerts] = useState<PlaceAlerts>(place?.alerts ?? (canPush ? DEFAULT_ALERTS : NO_ALERTS));
 
-  const [open, setOpen] = useState(false);
-  const [label, setLabel] = useState('');
-  const [prefs, setPrefs] = useState<PushPrefs>(DEFAULT_PREFS);
-
-  const here = !!stored && Math.abs(stored.lat - roundCoord(lat)) < 0.015 && Math.abs(stored.lon - roundCoord(lon)) < 0.015;
-
-  const openForm = () => {
-    setPrefs(stored?.prefs ?? DEFAULT_PREFS);
-    setLabel(here ? (stored?.label ?? '') : '');
-    setOpen(true);
-  };
-
-  // pre-fill the place name with the province once the form is open (best effort)
+  // pre-fill a new place's name with the province (best effort)
   useEffect(() => {
-    if (!open || label) return;
+    if (place) return;
     let cancelled = false;
     api
       .point(lat, lon)
@@ -67,94 +117,22 @@ export function PushControl({ lat, lon, push }: { lat: number; lon: number; push
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lat, lon]);
-
-  if (support === 'checking' || support === 'unsupported') return null;
-
-  if (support === 'ios-install') {
-    return (
-      <div className="push-box">
-        <p className="push-title">
-          <Bell /> {t('pushIos')}
-        </p>
-        <p className="push-note">{t('pushIosHow')}</p>
-      </div>
-    );
-  }
-  if (support === 'denied') {
-    return (
-      <div className="push-box">
-        <p className="push-title">
-          <Bell /> {t('pushTitle')}
-        </p>
-        <p className="push-note">{t('pushDenied')}</p>
-      </div>
-    );
-  }
+  }, [lat, lon]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const quietOn = prefs.quiet_start !== prefs.quiet_end;
-    const clean: PushPrefs = quietOn ? prefs : { ...prefs, quiet_start: 0, quiet_end: 0 };
-    if (await push.save(roundCoord(lat), roundCoord(lon), label.trim(), clean)) {
-      setOpen(false);
-    }
+    const next: SavedPlace = {
+      id: place?.id ?? randomId(),
+      lat: roundCoord(lat),
+      lon: roundCoord(lon),
+      label: label.trim(),
+      alerts: canPush ? alerts : (place?.alerts ?? NO_ALERTS),
+    };
+    if (await push.savePlace(next)) onDone();
   };
-
-  const errorText = error ? t(ERRORS[error]) : null;
-  const msg = errorText ? (
-    <p className="push-msg" data-kind="error" role="alert">
-      {errorText}
-    </p>
-  ) : null;
-
-  if (!open && !stored) {
-    return (
-      <div className="push-box">
-        <div className="push-head">
-          <p className="push-title">
-            <Bell /> {t('pushTitle')}
-          </p>
-          <button type="button" className="btn btn--primary" onClick={openForm}>
-            {t('pushEnable')}
-          </button>
-        </div>
-        {msg}
-        <p className="push-note">{t('pushPrivacy')}</p>
-      </div>
-    );
-  }
-
-  if (!open && stored) {
-    return (
-      <div className="push-box">
-        <p className="push-title">
-          <Bell /> {here ? t('pushOn') : t('pushElsewhere')}
-          {stored.label ? ` · ${stored.label}` : ''}
-        </p>
-        <div className="push-actions">
-          <button type="button" className="btn" onClick={openForm} disabled={busy}>
-            {here ? t('pushUpdate') : t('pushMove')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => void push.remove()} disabled={busy}>
-            {t('pushCancel')}
-          </button>
-        </div>
-        {msg}
-        <p className="push-note">{t('pushPrivacy')}</p>
-      </div>
-    );
-  }
-
-  const quietOn = prefs.quiet_start !== prefs.quiet_end;
-  const set = (p: Partial<PushPrefs>) => setPrefs((cur) => ({ ...cur, ...p }));
-  const nothing = !anyAlert(prefs);
 
   return (
     <form className="push-box push-form" onSubmit={submit}>
-      <p className="push-title">
-        <Bell /> {t('pushTitle')}
-      </p>
       <label className="push-field" htmlFor={`${uid}-label`}>
         <span>{t('pushLabel')}</span>
         <input
@@ -166,20 +144,53 @@ export function PushControl({ lat, lon, push }: { lat: number; lon: number; push
           placeholder={lang === 'th' ? 'เช่น บ้าน, ที่ทำงาน' : 'e.g. Home, Work'}
         />
       </label>
-      <fieldset className="push-toggles">
-        <label className="push-check">
-          <Switch checked={prefs.storm} aria-label={t('pushStorm')} onCheckedChange={(on) => set({ storm: on })} /> {t('pushStorm')}
-        </label>
-        <label className="push-check">
-          <Switch checked={prefs.heavy_rain} aria-label={t('pushHeavy')} onCheckedChange={(on) => set({ heavy_rain: on })} /> {t('pushHeavy')}
-        </label>
-        <label className="push-check">
-          <Switch checked={prefs.cyclone} aria-label={t('pushCyclone')} onCheckedChange={(on) => set({ cyclone: on })} /> {t('pushCyclone')}
-        </label>
-        <label className="push-check">
-          <Switch checked={prefs.heat} aria-label={t('pushHeat')} onCheckedChange={(on) => set({ heat: on })} /> {t('pushHeat')}
-        </label>
+      <fieldset className="push-toggles" disabled={!canPush}>
+        <legend className="push-legend">{t('pushAlertsHere')}</legend>
+        {ALERTS.map(({ key, label: name }) => (
+          <label className="push-check" key={key}>
+            <Switch
+              checked={alerts[key]}
+              disabled={!canPush}
+              aria-label={t(name)}
+              onCheckedChange={(on) => setAlerts((cur) => ({ ...cur, [key]: on }))}
+            />{' '}
+            {t(name)}
+          </label>
+        ))}
       </fieldset>
+      <div className="push-actions">
+        <button type="submit" className="btn btn--primary" disabled={push.busy}>
+          {t('placeSave')}
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={onDone} disabled={push.busy}>
+          {t('close')}
+        </button>
+      </div>
+      <PushMessage error={push.error} />
+    </form>
+  );
+}
+
+/** Quiet hours and the summary time, shared by every place on this device. */
+export function DeviceForm({ push }: { push: PlacesController }) {
+  const { t } = useT();
+  const saved = push.state.settings;
+  // the parent keys this form by the saved settings, so a save elsewhere starts it afresh
+  const [s, setS] = useState<DeviceSettings>(saved);
+  const set = (p: Partial<DeviceSettings>) => setS((cur) => ({ ...cur, ...p }));
+  const quietOn = s.quiet_start !== s.quiet_end;
+  const morning = push.state.places.some((p) => p.alerts.morning);
+  const changed = s.quiet_start !== saved.quiet_start || s.quiet_end !== saved.quiet_end || s.morning_at !== saved.morning_at;
+
+  return (
+    <form
+      className="push-box push-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void push.saveSettings(s);
+      }}
+    >
+      <p className="push-title">{t('pushDevice')}</p>
       <div className="push-field">
         <label className="push-check">
           <Switch
@@ -188,7 +199,7 @@ export function PushControl({ lat, lon, push }: { lat: number; lon: number; push
             onCheckedChange={(on) => set(on ? { quiet_start: 22, quiet_end: 6 } : { quiet_start: 0, quiet_end: 0 })}
           />{' '}
           {t('pushQuiet')}
-          {quietOn && <span className="subtle"> ({quietLabel(prefs)})</span>}
+          {quietOn && <span className="subtle"> ({quietLabel(s)})</span>}
         </label>
         {quietOn && (
           <div className="push-quiet">
@@ -196,7 +207,7 @@ export function PushControl({ lat, lon, push }: { lat: number; lon: number; push
             <select
               className="push-select"
               aria-label={t('pushQuietFrom')}
-              value={prefs.quiet_start}
+              value={s.quiet_start}
               onChange={(e) => set({ quiet_start: Number(e.target.value) })}
             >
               {HOURS.map((h) => (
@@ -209,7 +220,7 @@ export function PushControl({ lat, lon, push }: { lat: number; lon: number; push
             <select
               className="push-select"
               aria-label={t('pushQuietTo')}
-              value={prefs.quiet_end}
+              value={s.quiet_end}
               onChange={(e) => set({ quiet_end: Number(e.target.value) })}
             >
               {HOURS.map((h) => (
@@ -222,16 +233,30 @@ export function PushControl({ lat, lon, push }: { lat: number; lon: number; push
         )}
         {quietOn && <p className="push-note">{t('pushQuietNote')}</p>}
       </div>
-      <div className="push-actions">
-        <button type="submit" className="btn btn--primary" disabled={busy || nothing}>
-          {here ? t('pushUpdate') : t('pushSave')}
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={() => setOpen(false)} disabled={busy}>
-          {t('close')}
-        </button>
-      </div>
-      {msg}
-      <p className="push-note">{t('pushPrivacy')}</p>
+      {morning && (
+        <div className="push-quiet">
+          <span className="push-legend">{t('pushMorningAt')}</span>
+          <select
+            className="push-select"
+            aria-label={t('pushMorningAt')}
+            value={s.morning_at}
+            onChange={(e) => set({ morning_at: Number(e.target.value) })}
+          >
+            {MORNING.map((m) => (
+              <option key={m} value={m}>
+                {clockLabel(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {changed && (
+        <div className="push-actions">
+          <button type="submit" className="btn btn--primary" disabled={push.busy}>
+            {t('pushUpdate')}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

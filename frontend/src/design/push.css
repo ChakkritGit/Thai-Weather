@@ -45,3 +45,21 @@
 .push-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; color: inherit; text-decoration: none; }
 .push-link:hover { border-color: var(--color-border-strong); background: var(--color-bg-surface); }
 .push-link-cta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-accent-default); font-weight: var(--font-weight-semibold); }
+
+/* saved places on the alerts page (components/PushSettings.tsx) */
+.place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.place-row { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+.place-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.place-row-text { display: grid; gap: 2px; min-width: 0; font-size: var(--font-size-sm); }
+.place-row .btn svg { width: var(--size-iconSm); height: var(--size-iconSm); }
+.place-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.place-chip {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+.push-toggles legend { margin-bottom: var(--space-1); }
+.push-toggles:disabled .push-check { cursor: default; opacity: 0.6; }

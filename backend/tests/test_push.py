@@ -642,3 +642,44 @@ def test_the_body_says_how_long_the_rain_lasts(env):
     env.result = result
     assert env.run()["sent"] == 1
     assert env.sender.calls[0][1]["body"].startswith("บ้าน · น่าจะหยุดในอีกราว 40 นาที · กลุ่มฝนหนัก")
+
+
+# ------------------------------------------------------------------ HTTP API: several places (2026-12-15)
+def test_subscribe_with_places_roundtrip(client):
+    creds = _creds()
+    ep = "https://fcm.googleapis.com/fcm/send/places"
+    body = {
+        "subscription": _sub_json(ep, creds),
+        "prefs": {"quiet_start": 23, "quiet_end": 6, "morning_at": 400},
+        "places": [
+            {"lat": 13.7512, "lon": 100.4987, "label": "บ้าน", "prefs": {"pm25": True, "morning": True}},
+            {"lat": 18.79, "lon": 98.98, "label": "เชียงใหม่", "prefs": {"storm": False}},
+        ],
+    }
+    r = client.post("/api/v1/push/subscribe", json=body)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["prefs"]["quiet_start"] == 23 and d["prefs"]["morning_at"] == 400 and len(d["places"]) == 2
+    home, cm = d["places"]
+    assert (home["lat"], home["lon"], home["prefs"]["pm25"], home["prefs"]["morning"]) == (13.75, 100.5, True, True)
+    assert cm["prefs"] == {
+        "storm": False,
+        "heavy_rain": True,
+        "cyclone": True,
+        "heat": False,
+        "pm25": False,
+        "morning": False,
+    }
+    assert d["id"] and home["id"] != cm["id"]
+
+    outside = {**body, "places": [*body["places"], {"lat": 40.0, "lon": 100.0}]}
+    assert client.post("/api/v1/push/subscribe", json=outside).status_code == 422
+    from app.push.store import MAX_PLACES
+
+    many = {**body, "places": [{"lat": 13 + i / 10, "lon": 100.5} for i in range(MAX_PLACES + 1)]}
+    assert client.post("/api/v1/push/subscribe", json=many).status_code == 422
+    bare = {"subscription": _sub_json(ep, creds)}
+    assert client.post("/api/v1/push/subscribe", json=bare).status_code == 422
+
+    sub = {"endpoint": ep, "keys": {"p256dh": creds[0], "auth": creds[1]}}
+    assert client.post("/api/v1/push/unsubscribe", json=sub).json() == {"ok": True, "deleted": True}

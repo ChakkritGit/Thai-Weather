@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_PREFS,
+  DEFAULT_ALERTS,
+  DEFAULT_SETTINGS,
+  EMPTY_STATE,
+  NO_ALERTS,
+  anyAlert,
+  clockLabel,
+  parsePlaces,
+  samePlace,
+  subscribeBody,
   detectSupport,
   isIos,
-  parseStored,
   quietLabel,
   roundCoord,
   serializeSubscription,
@@ -79,29 +86,75 @@ describe('subscription helpers', () => {
     expect(roundCoord(100.4987)).toBe(100.5);
   });
 
-  it('parses the stored subscription defensively', () => {
-    const ok = { id: 'abc', lat: 13.75, lon: 100.5, label: 'บ้าน', prefs: { storm: false } };
-    expect(parseStored(JSON.stringify(ok))).toEqual({ ...ok, prefs: { ...DEFAULT_PREFS, storm: false } });
-    expect(parseStored(null)).toBeNull();
-    expect(parseStored('{not json')).toBeNull();
-    expect(parseStored('{"id":1}')).toBeNull();
+  it('formats the summary time and compares places by the server cell', () => {
+    expect(clockLabel(390)).toBe('06:30');
+    expect(clockLabel(7 * 60)).toBe('07:00');
+    expect(samePlace({ lat: 13.751, lon: 100.5 }, 13.749, 100.502)).toBe(true);
+    expect(samePlace({ lat: 13.75, lon: 100.5 }, 13.76, 100.5)).toBe(false);
   });
 });
 
-describe('alert settings helpers', () => {
-  it('heat is opt-in and any single alert type is enough', async () => {
-    const { anyAlert } = await import('./push');
-    expect(DEFAULT_PREFS.heat).toBe(false);
-    const none = { ...DEFAULT_PREFS, storm: false, heavy_rain: false, cyclone: false, heat: false };
-    expect(anyAlert(none)).toBe(false);
-    expect(anyAlert({ ...none, heat: true })).toBe(true);
+describe('saved places', () => {
+  const ids = () => {
+    let n = 0;
+    return () => `id${++n}`;
+  };
+
+  it('any single alert is enough, and only the usual three are on by default', () => {
+    expect(anyAlert(NO_ALERTS)).toBe(false);
+    expect(anyAlert({ ...NO_ALERTS, pm25: true })).toBe(true);
+    expect(DEFAULT_ALERTS).toEqual({ ...NO_ALERTS, storm: true, heavy_rain: true, cyclone: true });
   });
 
-  it('older stored subscriptions read heat as off', () => {
-    const raw = JSON.stringify({ id: 'a', lat: 13.75, lon: 100.5, label: '', prefs: { storm: true, heavy_rain: true, cyclone: true, quiet_start: 22, quiet_end: 6 } });
-    expect(parseStored(raw)?.prefs.heat).toBe(false);
+  it('reads the stored places defensively', () => {
+    const raw = JSON.stringify({
+      places: [
+        { id: 'a', lat: 13.75, lon: 100.5, label: 'บ้าน', alerts: { storm: true, pm25: true } },
+        { lat: 'x', lon: 1 },
+        { lat: 18.79, lon: 98.98 },
+      ],
+      settings: { quiet_start: 23, quiet_end: 99, morning_at: 420 },
+      subscribed: true,
+    });
+    expect(parsePlaces(raw, null, ids())).toEqual({
+      places: [
+        { id: 'a', lat: 13.75, lon: 100.5, label: 'บ้าน', alerts: { ...NO_ALERTS, storm: true, pm25: true } },
+        { id: 'id1', lat: 18.79, lon: 98.98, label: '', alerts: NO_ALERTS },
+      ],
+      settings: { quiet_start: 23, quiet_end: DEFAULT_SETTINGS.quiet_end, morning_at: 420 },
+      subscribed: true,
+    });
+    expect(parsePlaces(null)).toEqual(EMPTY_STATE);
+    expect(parsePlaces('{not json')).toEqual(EMPTY_STATE);
   });
 
+  it('turns the one-place subscription from before into the first place', () => {
+    const legacy = JSON.stringify({ id: 'srv', lat: 13.75, lon: 100.5, label: 'บ้าน', prefs: { storm: false, quiet_start: 21, quiet_end: 5 } });
+    expect(parsePlaces(null, legacy, ids())).toEqual({
+      places: [{ id: 'id1', lat: 13.75, lon: 100.5, label: 'บ้าน', alerts: { ...DEFAULT_ALERTS, storm: false } }],
+      settings: { ...DEFAULT_SETTINGS, quiet_start: 21, quiet_end: 5 },
+      subscribed: true,
+    });
+    expect(parsePlaces(null, '{"id":1}')).toEqual(EMPTY_STATE);
+  });
+
+  it('sends only the places that alert, rounded', () => {
+    const state = {
+      places: [
+        { id: 'a', lat: 13.7512, lon: 100.4987, label: ' บ้าน ', alerts: { ...NO_ALERTS, morning: true } },
+        { id: 'b', lat: 18.79, lon: 98.98, label: 'เชียงใหม่', alerts: NO_ALERTS },
+      ],
+      settings: DEFAULT_SETTINGS,
+    };
+    expect(subscribeBody(state)).toEqual({
+      prefs: DEFAULT_SETTINGS,
+      places: [{ lat: 13.75, lon: 100.5, label: 'บ้าน', prefs: { ...NO_ALERTS, morning: true } }],
+    });
+    expect(subscribeBody({ ...state, places: [state.places[1]] })).toBeNull();
+  });
+});
+
+describe('links', () => {
   it('parses a point from the query string', async () => {
     const { parsePoint } = await import('./push');
     expect(parsePoint('13.756', '100.502')).toEqual({ lat: 13.756, lon: 100.502 });

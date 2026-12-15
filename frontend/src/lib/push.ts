@@ -61,20 +61,51 @@ export function serializeSubscription(j: {
   return { endpoint: j.endpoint, keys: { p256dh, auth } };
 }
 
-export interface PushPrefs {
+/** What one saved place alerts for (the server stores only places with at least one switch on). */
+export interface PlaceAlerts {
   storm: boolean;
   heavy_rain: boolean;
   cyclone: boolean;
-  quiet_start: number;
-  quiet_end: number;
-  /** forecast heat index (2.2 km grid); opt-in, so older subscriptions read as false */
+  /** forecast heat index (2.2 km grid) */
   heat: boolean;
+  /** the evening before a day with unhealthy PM2.5 */
+  pm25: boolean;
+  /** a summary of the day at `DeviceSettings.morning_at` */
+  morning: boolean;
 }
 
-export const DEFAULT_PREFS: PushPrefs = { storm: true, heavy_rain: true, cyclone: true, quiet_start: 22, quiet_end: 6, heat: false };
+/** Shared by every place on this device. */
+export interface DeviceSettings {
+  quiet_start: number;
+  quiet_end: number;
+  /** minutes after local midnight */
+  morning_at: number;
+}
 
-/** At least one alert type is switched on (any single one – heat alone included – is enough). */
-export const anyAlert = (p: PushPrefs) => p.storm || p.heavy_rain || p.cyclone || p.heat;
+export interface SavedPlace {
+  /** local id (the server keeps its own) */
+  id: string;
+  lat: number;
+  lon: number;
+  label: string;
+  alerts: PlaceAlerts;
+}
+
+/** What this browser remembers (localStorage): its places, device settings and whether it is subscribed. */
+export interface PlacesState {
+  places: SavedPlace[];
+  settings: DeviceSettings;
+  subscribed: boolean;
+}
+
+export const MAX_PLACES = 5;
+export const NO_ALERTS: PlaceAlerts = { storm: false, heavy_rain: false, cyclone: false, heat: false, pm25: false, morning: false };
+export const DEFAULT_ALERTS: PlaceAlerts = { ...NO_ALERTS, storm: true, heavy_rain: true, cyclone: true };
+export const DEFAULT_SETTINGS: DeviceSettings = { quiet_start: 22, quiet_end: 6, morning_at: 6 * 60 + 30 };
+export const EMPTY_STATE: PlacesState = { places: [], settings: DEFAULT_SETTINGS, subscribed: false };
+
+/** At least one alert is switched on (any single one is enough). */
+export const anyAlert = (a: PlaceAlerts) => Object.values(a).some(Boolean);
 
 /** `?lat=…&lon=…` from a link → a point, or null when missing / not a valid coordinate. */
 export function parsePoint(lat: unknown, lon: unknown): { lat: number; lon: number } | null {
@@ -85,8 +116,12 @@ export function parsePoint(lat: unknown, lon: unknown): { lat: number; lon: numb
   return { lat: y, lon: x };
 }
 
+/** "06:30" from minutes after midnight. */
+export const clockLabel = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
 /** "22:00–06:00", or null when quiet hours are off (start === end). */
-export function quietLabel(p: Pick<PushPrefs, 'quiet_start' | 'quiet_end'>): string | null {
+export function quietLabel(p: Pick<DeviceSettings, 'quiet_start' | 'quiet_end'>): string | null {
   if (p.quiet_start === p.quiet_end) return null;
   const h = (n: number) => `${String(n).padStart(2, '0')}:00`;
   return `${h(p.quiet_start)}–${h(p.quiet_end)}`;
@@ -95,24 +130,87 @@ export function quietLabel(p: Pick<PushPrefs, 'quiet_start' | 'quiet_end'>): str
 /** Locations are stored at ~1 km precision on the server; show the same rounding. */
 export const roundCoord = (v: number) => Math.round(v * 100) / 100;
 
-/** What the browser remembers about this device's subscription (localStorage). */
-export interface StoredPush {
-  id: string;
-  lat: number;
-  lon: number;
-  label: string;
-  prefs: PushPrefs;
+/** The same ~1 km cell as the server rounds to (two places there would be one place). */
+export const samePlace = (p: Pick<SavedPlace, 'lat' | 'lon'>, lat: number, lon: number) =>
+  roundCoord(p.lat) === roundCoord(lat) && roundCoord(p.lon) === roundCoord(lon);
+
+const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+const hour = (v: unknown, fallback: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23 ? (v as number) : fallback);
+
+function readAlerts(v: unknown, fallback: PlaceAlerts): PlaceAlerts {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return {
+    storm: bool(o.storm, fallback.storm),
+    heavy_rain: bool(o.heavy_rain, fallback.heavy_rain),
+    cyclone: bool(o.cyclone, fallback.cyclone),
+    heat: bool(o.heat, fallback.heat),
+    pm25: bool(o.pm25, fallback.pm25),
+    morning: bool(o.morning, fallback.morning),
+  };
 }
 
-export function parseStored(raw: string | null): StoredPush | null {
-  if (!raw) return null;
+function readSettings(v: unknown): DeviceSettings {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const m = o.morning_at;
+  return {
+    quiet_start: hour(o.quiet_start, DEFAULT_SETTINGS.quiet_start),
+    quiet_end: hour(o.quiet_end, DEFAULT_SETTINGS.quiet_end),
+    morning_at: Number.isInteger(m) && (m as number) >= 0 && (m as number) < 1440 ? (m as number) : DEFAULT_SETTINGS.morning_at,
+  };
+}
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * The saved state, from `thwx.places`; before it existed, a subscribed device kept its one place in
+ * `thwx.push` ({ id, lat, lon, label, prefs }), which becomes the first place.
+ */
+export function parsePlaces(raw: string | null, legacy: string | null = null, newId: () => string = randomId): PlacesState {
   try {
-    const v = JSON.parse(raw) as Partial<StoredPush>;
-    if (typeof v.id !== 'string' || typeof v.lat !== 'number' || typeof v.lon !== 'number' || typeof v.prefs !== 'object' || !v.prefs) {
-      return null;
+    const v = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    if (v && Array.isArray(v.places)) {
+      const places = v.places
+        .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && finite(p.lat) && finite(p.lon))
+        .slice(0, MAX_PLACES)
+        .map((p) => ({
+          id: typeof p.id === 'string' && p.id ? p.id : newId(),
+          lat: p.lat as number,
+          lon: p.lon as number,
+          label: typeof p.label === 'string' ? p.label.slice(0, 60) : '',
+          alerts: readAlerts(p.alerts, NO_ALERTS),
+        }));
+      return { places, settings: readSettings(v.settings), subscribed: v.subscribed === true };
     }
-    return { id: v.id, lat: v.lat, lon: v.lon, label: typeof v.label === 'string' ? v.label : '', prefs: { ...DEFAULT_PREFS, ...v.prefs } };
   } catch {
-    return null;
+    /* unreadable: fall through */
   }
+  try {
+    const old = legacy ? (JSON.parse(legacy) as Record<string, unknown>) : null;
+    if (old && typeof old.id === 'string' && finite(old.lat) && finite(old.lon)) {
+      const place: SavedPlace = {
+        id: newId(),
+        lat: old.lat,
+        lon: old.lon,
+        label: typeof old.label === 'string' ? old.label : '',
+        // subscriptions from before heat alerts read as heat off, as the server does
+        alerts: readAlerts(old.prefs, DEFAULT_ALERTS),
+      };
+      return { places: [place], settings: readSettings(old.prefs), subscribed: true };
+    }
+  } catch {
+    /* nothing usable */
+  }
+  return EMPTY_STATE;
+}
+
+export function randomId(): string {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+/** The subscribe request body for the places that alert (null when none does: unsubscribe instead). */
+export function subscribeBody(state: Pick<PlacesState, 'places' | 'settings'>) {
+  const places = state.places
+    .filter((p) => anyAlert(p.alerts))
+    .map((p) => ({ lat: roundCoord(p.lat), lon: roundCoord(p.lon), label: p.label.trim().slice(0, 60), prefs: p.alerts }));
+  return places.length ? { prefs: state.settings, places } : null;
 }

@@ -6,6 +6,11 @@ arrivals say "น่าจะ" (likely) rather than promise, and the nearest-cel
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
+from .morning import HEAT_NOTE, Today
+from .pm import level as pm_level
+
 LANG = "th"
 
 TH_CLASS = {
@@ -143,3 +148,46 @@ def heat_title(level: str) -> str:
 def heat_body(peak: float, local_time: str) -> str:
     """``local_time`` is the Bangkok clock time of the forecast peak, e.g. "14:00"."""
     return f"คาดว่าดัชนีความร้อนสูงสุดราว {_round(peak)}°C ช่วง {local_time} น. ใน 3 ชม. ข้างหน้า · เลี่ยงแดดจัดและดื่มน้ำบ่อย ๆ"
+
+
+PM_LEVEL = {4: "เริ่มมีผลกระทบต่อสุขภาพ", 5: "มีผลกระทบต่อสุขภาพ"}
+PM_LEVEL_ALL = {1: "ดีมาก", 2: "ดี", 3: "ปานกลาง", **PM_LEVEL}
+PM_ADVICE = {4: "ลดเวลาอยู่กลางแจ้งและใส่หน้ากากกันฝุ่น", 5: "เลี่ยงกิจกรรมกลางแจ้งและใส่หน้ากาก N95"}
+
+
+def pm_title(level: int) -> str:
+    return f"พรุ่งนี้ฝุ่น PM2.5 {PM_LEVEL[level]}"
+
+
+def pm_body(mean: float, peak: float, local_time: str, level: int) -> str:
+    """``local_time`` is the Bangkok clock time of tomorrow's peak hour, e.g. "07:00"."""
+    return f"คาดเฉลี่ยทั้งวันราว {_round(mean)} µg/m³ หนักสุดราว {_round(peak)} µg/m³ ช่วง {local_time} น. · {PM_ADVICE[level]}"
+
+
+RAIN_TH = {"rain": "ฝน", "heavy_rain": "ฝนหนัก", "thunderstorm": "ฝนฟ้าคะนอง"}
+
+
+def _clock(t: datetime) -> str:
+    """Bangkok clock time of an aware UTC instant."""
+    return (t.astimezone(UTC) + timedelta(hours=7)).strftime("%H:%M")
+
+
+def morning_title(label: str) -> str:
+    return f"อากาศวันนี้ · {label}" if label else "อากาศวันนี้"
+
+
+def morning_body(day: Today) -> str:
+    """Two or three short lines from ``morning.Today``: temperature and rain, then heat and PM2.5 when notable."""
+    if day.rain:
+        start, end = _clock(day.rain_from), _clock(day.rain_to + timedelta(hours=1))
+        rain = f"{RAIN_TH[day.rain]}ช่วง {start}–{end} น. (โอกาส {_round(day.pop_max)}%)"
+    elif day.pop_max >= 30:
+        rain = f"โอกาสฝน {_round(day.pop_max)}%"
+    else:
+        rain = "ไม่น่ามีฝน"
+    lines = [f"{_round(day.tmin)}–{_round(day.tmax)}°C · {rain}"]
+    if day.heat_max >= HEAT_NOTE:
+        lines.append(f"ดัชนีความร้อนสูงสุดราว {_round(day.heat_max)}°C ช่วง {_clock(day.heat_time)} น.")
+    if day.pm25 is not None:
+        lines.append(f"ฝุ่น PM2.5 เฉลี่ยราว {_round(day.pm25)} µg/m³ ({PM_LEVEL_ALL[pm_level(day.pm25)]})")
+    return "\n".join(lines)

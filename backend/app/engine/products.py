@@ -27,7 +27,17 @@ from ..products.aggregate import thai_date, thai_hhmm
 from ..products.alerts import is_partial, normalise_day, province_alerts
 from ..products.scales import weather_scales
 from ..push.service import PushService
-from ..push.store import MAX_ENDPOINT_LEN, MAX_LABEL_LEN, Prefs, PushError, auth_matches, validate_endpoint
+from ..push.store import (
+    MAX_ENDPOINT_LEN,
+    MAX_LABEL_LEN,
+    MAX_PLACES,
+    MORNING_AT,
+    PlaceIn,
+    Prefs,
+    PushError,
+    auth_matches,
+    validate_endpoint,
+)
 from ..push.vapid import b64url_decode
 from ..store import Run
 from .types import Context, Product, ProductError
@@ -497,20 +507,44 @@ class PushSubscription(BaseModel):
 
 
 class PushPrefs(BaseModel):
+    """Device settings (quiet hours, summary time); with the one-place shape also that place's switches."""
+
     storm: bool = True
     heavy_rain: bool = True
     cyclone: bool = True
     quiet_start: int = Field(22, ge=0, le=23)
     quiet_end: int = Field(6, ge=0, le=23)
     heat: bool = False
+    pm25: bool = False
+    morning: bool = False
+    morning_at: int = Field(MORNING_AT, ge=0, le=1439)  # minutes after local midnight
 
 
-class PushSubscribe(BaseModel):
-    subscription: PushSubscription
+class PlaceAlerts(BaseModel):
+    storm: bool = True
+    heavy_rain: bool = True
+    cyclone: bool = True
+    heat: bool = False
+    pm25: bool = False
+    morning: bool = False
+
+
+class PushPlace(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     label: str = Field("", max_length=MAX_LABEL_LEN)
+    prefs: PlaceAlerts = PlaceAlerts()
+
+
+class PushSubscribe(BaseModel):
+    """``places`` (up to five) with device-wide ``prefs``; or the older one-place ``lat``/``lon``/``label``."""
+
+    subscription: PushSubscription
+    lat: float | None = Field(None, ge=-90, le=90)
+    lon: float | None = Field(None, ge=-180, le=180)
+    label: str = Field("", max_length=MAX_LABEL_LEN)
     prefs: PushPrefs = PushPrefs()
+    places: list[PushPlace] | None = Field(None, min_length=1, max_length=MAX_PLACES)
 
 
 def _checked(sub: PushSubscription) -> PushSubscription:
@@ -533,22 +567,46 @@ def push_subscribe(body: PushSubscribe, ctx: Context) -> dict:
     """Register (or update, when the endpoint + auth secret match) a subscription for a location."""
     service = _push(ctx)
     _checked(body.subscription)
-    if not ctx.state.nowcast.grid.contains(body.lat, body.lon):
-        raise ProductError(422, detail="location outside the supported domain")
     p = body.prefs
+    device = Prefs(
+        p.storm, p.heavy_rain, p.cyclone, p.quiet_start, p.quiet_end, p.heat, p.pm25, p.morning, p.morning_at
+    )
+    if body.places is not None:
+        places = [
+            PlaceIn(x.lat, x.lon, x.label, Prefs(**x.prefs.model_dump(), quiet_start=0, quiet_end=0))
+            for x in body.places
+        ]
+    elif body.lat is not None and body.lon is not None:
+        places = [PlaceIn(body.lat, body.lon, body.label, device)]
+    else:
+        raise ProductError(422, detail="places or lat/lon required")
+    if not all(ctx.state.nowcast.grid.contains(x.lat, x.lon) for x in places):
+        raise ProductError(422, detail="location outside the supported domain")
     try:
-        sub = service.store.upsert(
-            body.subscription.endpoint,
-            body.subscription.keys.p256dh,
-            body.subscription.keys.auth,
-            body.lat,
-            body.lon,
-            body.label,
-            Prefs(p.storm, p.heavy_rain, p.cyclone, p.quiet_start, p.quiet_end, p.heat),
+        saved = service.store.save(
+            body.subscription.endpoint, body.subscription.keys.p256dh, body.subscription.keys.auth, places, device
         )
     except PushError as exc:
         raise ProductError(exc.status, detail=str(exc)) from None
-    return {"id": sub.id, "lat": sub.lat, "lon": sub.lon, "label": sub.label, "prefs": asdict(sub.prefs)}
+    first = saved[0]
+    switches = PlaceAlerts.model_fields
+    return {
+        "id": first.device,
+        "lat": first.lat,
+        "lon": first.lon,
+        "label": first.label,
+        "prefs": asdict(first.prefs),
+        "places": [
+            {
+                "id": x.id,
+                "lat": x.lat,
+                "lon": x.lon,
+                "label": x.label,
+                "prefs": {k: getattr(x.prefs, k) for k in switches},
+            }
+            for x in saved
+        ],
+    }
 
 
 def push_unsubscribe(body: PushSubscription, ctx: Context) -> dict:
@@ -559,7 +617,7 @@ def push_unsubscribe(body: PushSubscription, ctx: Context) -> dict:
         return {"ok": True, "deleted": False}
     if not auth_matches(stored, body.keys.auth):
         raise ProductError(403, detail="subscription credentials do not match")
-    return {"ok": True, "deleted": service.store.delete(stored.id)}
+    return {"ok": True, "deleted": service.store.delete(stored.device)}
 
 
 def push_status(ctx: Context) -> dict:

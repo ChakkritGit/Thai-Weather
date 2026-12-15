@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { MyPlaces } from '../components/MyPlaces';
 import type { AlertEntry, ConditionCode, DaySummary, ProvinceWithDays, RunMeta } from '../lib/api';
 import type { Lang } from '../i18n/dict';
 import { categorise } from '../lib/color';
@@ -118,6 +119,8 @@ export function HomePage({ lang, run, provinces, alerts }: { lang: Lang; run: Ru
             </p>
           )}
         </section>
+
+        <MyPlaces />
 
         {day && cities.length > 0 && (
           <section className="home-section" aria-labelledby="home-today">

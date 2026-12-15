@@ -1,5 +1,5 @@
-"""Decides which saved locations get a notification after each radar / cyclone update, and every
-few minutes for the forecast heat index.
+"""Decides which saved places get a notification after each radar / cyclone update, and every few
+minutes for the forecast heat index, tomorrow's PM2.5 (evenings) and the morning summary.
 
 ``candidates`` is pure (nowcast dict + cyclone proximity in, alerts out) and ``allowed`` applies
 the de-duplication and quiet-hours rules, so both are unit-tested without I/O.  ``PushDispatcher``
@@ -19,7 +19,10 @@ from ..nowcast.cyclones import Cyclone, proximity
 from ..nowcast.nowcast import point_nowcast
 from ..nowcast.service import STALE_AFTER_MIN, NowcastService
 from . import messages as msg
+from . import morning as morning_mod
 from .heat import HeatOutlook, HeatSource, outlook
+from .pm import PmOutlook, PmSource
+from .pm import outlook as pm_outlook
 from .sender import PushFailed, PushGone, Sender
 from .store import Prefs, Subscription, SubscriptionStore
 
@@ -28,16 +31,32 @@ log = logging.getLogger(__name__)
 ETA_LIMIT_MIN = 45  # notify when the storm / heavy rain is expected within this many minutes
 CYCLONE_APPROACH_KM = 300.0
 CYCLONE_WITHIN_H = 48.0
-COOLDOWN_S = {"storm": 3 * 3600, "heavy_rain": 3 * 3600, "cyclone": 12 * 3600, "heat": 6 * 3600}
+COOLDOWN_S = {
+    "storm": 3 * 3600,
+    "heavy_rain": 3 * 3600,
+    "cyclone": 12 * 3600,
+    "heat": 6 * 3600,
+    "pm25": 20 * 3600,  # once an evening (a worse forecast later that evening still goes out)
+    "morning": 20 * 3600,
+}
 BANGKOK = timedelta(hours=7)
 RANK = {"none": 0, "light": 0, "moderate": 0, "heavy": 1, "thunderstorm": 2, "severe": 3}
-TTL_S = {"storm": 30 * 60, "heavy_rain": 30 * 60, "cyclone": 3 * 3600, "heat": 3600}
+TTL_S = {
+    "storm": 30 * 60,
+    "heavy_rain": 30 * 60,
+    "cyclone": 3 * 3600,
+    "heat": 3600,
+    "pm25": 6 * 3600,
+    "morning": 2 * 3600,
+}
+PM_EVENING = (18, 22)  # local hours [from, to) for tomorrow's PM2.5 alert
+MORNING_SPAN_MIN = 60  # the summary may go out this long after its time (worker restarts, a late run)
 
 
 @dataclass(frozen=True)
 class Alert:
-    key: str  # de-duplication key: "storm", "heavy_rain", "heat" or "cyclone:<id>"
-    kind: str  # "storm" | "heavy_rain" | "cyclone" | "heat"
+    key: str  # de-duplication key: "storm", "heavy_rain", "heat", "pm25", "morning" or "cyclone:<id>"
+    kind: str  # "storm" | "heavy_rain" | "cyclone" | "heat" | "pm25" | "morning"
     tier: int  # re-send before the cooldown ends only when this rises
     title: str
     body: str
@@ -58,6 +77,15 @@ class Alert:
 
 def local_hour(now: datetime) -> int:
     return (now.astimezone(UTC) + BANGKOK).hour
+
+
+def local_minutes(now: datetime) -> int:
+    t = now.astimezone(UTC) + BANGKOK
+    return t.hour * 60 + t.minute
+
+
+def local_clock(t: datetime) -> str:
+    return (t.astimezone(UTC) + BANGKOK).strftime("%H:%M")
 
 
 def in_quiet_hours(prefs: Prefs, hour: int) -> bool:
@@ -145,7 +173,7 @@ def heat_candidate(sub: Subscription, heat: HeatOutlook | None) -> Alert | None:
     """The heat-index alert for one subscription, or None (pure; ``heat`` comes from ``heat.outlook``)."""
     if heat is None or not sub.prefs.heat:
         return None
-    local = (heat.time.astimezone(UTC) + BANGKOK).strftime("%H:%M")
+    local = local_clock(heat.time)
     return Alert(
         "heat",
         "heat",
@@ -157,9 +185,50 @@ def heat_candidate(sub: Subscription, heat: HeatOutlook | None) -> Alert | None:
     )
 
 
+def pm_candidate(sub: Subscription, pm: PmOutlook | None) -> Alert | None:
+    """Tomorrow's PM2.5 alert for one place, or None (pure; ``pm`` comes from ``pm.outlook``)."""
+    if pm is None or not sub.prefs.pm25:
+        return None
+    return Alert(
+        "pm25",
+        "pm25",
+        pm.tier,
+        msg.pm_title(pm.level),
+        msg.with_label(sub.label, msg.pm_body(pm.mean, pm.peak, local_clock(pm.peak_time), pm.level)),
+        location_url(sub),
+        f"thwx-pm-{sub.id[:8]}",
+    )
+
+
+def morning_due(sub: Subscription, now: datetime) -> bool:
+    """Inside the place's summary window and not yet sent today (the cooldown is shorter than a day)."""
+    if not sub.prefs.morning:
+        return False
+    start = sub.prefs.morning_at
+    if not 0 <= (local_minutes(now) - start) % 1440 < MORNING_SPAN_MIN:
+        return False
+    last = sub.last_sent.get("morning")
+    return last is None or now.timestamp() - last[0] >= COOLDOWN_S["morning"]
+
+
+def morning_candidate(sub: Subscription, day: morning_mod.Today | None) -> Alert | None:
+    if day is None or not sub.prefs.morning:
+        return None
+    return Alert(
+        "morning",
+        "morning",
+        0,
+        msg.morning_title(sub.label),
+        msg.morning_body(day),
+        location_url(sub),
+        f"thwx-morning-{sub.id[:8]}",
+    )
+
+
 def allowed(sub: Subscription, alert: Alert, now: datetime) -> bool:
-    """De-duplication and quiet hours."""
-    if in_quiet_hours(sub.prefs, local_hour(now)) and not (alert.kind == "cyclone" and alert.urgent):
+    """De-duplication and quiet hours (the morning summary goes out at the time the user picked)."""
+    exempt = (alert.kind == "cyclone" and alert.urgent) or alert.kind == "morning"
+    if in_quiet_hours(sub.prefs, local_hour(now)) and not exempt:
         return False
     last = sub.last_sent.get(alert.key)
     if last is not None and now.timestamp() - last[0] < COOLDOWN_S[alert.kind] and alert.tier <= last[1]:
@@ -176,13 +245,18 @@ class PushDispatcher:
         workers: int = 8,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         heat: HeatSource | None = None,
+        pm: PmSource | None = None,
     ) -> None:
         self.store, self.nowcast, self.sender, self.workers, self.clock = store, nowcast, sender, workers, clock
-        self.heat = heat
+        self.heat = heat  # also the forecast run source of the morning summary
+        self.pm = pm
         self._run_lock = threading.Lock()
         self._heat_lock = threading.Lock()  # separate, so a radar dispatch never makes a heat check skip
+        self._daily_lock = threading.Lock()
         self.last_run: dict | None = None
         self.last_heat_run: dict | None = None
+        self.last_pm_run: dict | None = None
+        self.last_morning_run: dict | None = None
 
     def on_update(self, kind: str) -> None:
         """Hook for ``NowcastService``: ``kind`` is "radar" (new frame) or "cyclones" (refresh)."""
@@ -269,6 +343,70 @@ class PushDispatcher:
         finally:
             self._heat_lock.release()
 
+    def run_pm(self) -> dict:
+        """Evenings: tomorrow's PM2.5 at each place that asked for it."""
+        if self.pm is None:
+            return {"skipped": "disabled"}
+        with self._daily_lock:
+            now = self.clock()
+            evening = PM_EVENING[0] <= local_hour(now) < PM_EVENING[1]
+            subs = [s for s in self.store.all() if s.prefs.pm25] if evening else []
+            stats = {"time": now.isoformat(), "kind": "pm25", "subscriptions": len(subs)}
+            stats |= {"sent": 0, "failed": 0, "removed": 0}
+            field = self.pm.usable(now) if subs else None
+            stats["field_ok"] = field is not None
+            work: list[tuple[Subscription, Alert]] = []
+            if field is not None:
+                cache: dict[tuple[float, float], PmOutlook | None] = {}
+                for sub in subs:
+                    pos = (sub.lat, sub.lon)
+                    if pos not in cache:
+                        series = self.pm.series(field, sub.lat, sub.lon)
+                        cache[pos] = pm_outlook(series[0], series[1], now) if series else None
+                    alert = pm_candidate(sub, cache[pos])
+                    if alert is not None and allowed(sub, alert, now):
+                        work.append((sub, alert))
+            self._send(work, stats, now)
+            if subs:
+                self.last_pm_run = stats
+            return stats
+
+    def run_morning(self) -> dict:
+        """The day's summary at each place whose summary time has come (from the latest run, plus PM2.5)."""
+        if self.heat is None:
+            return {"skipped": "disabled"}
+        with self._daily_lock:
+            now = self.clock()
+            subs = [s for s in self.store.all() if morning_due(s, now)]
+            stats = {"time": now.isoformat(), "kind": "morning", "subscriptions": len(subs)}
+            stats |= {"sent": 0, "failed": 0, "removed": 0}
+            run = self.heat.usable(now) if subs else None
+            stats["run_ok"] = run is not None
+            field = self.pm.usable(now) if run is not None and self.pm is not None else None
+            work: list[tuple[Subscription, Alert]] = []
+            if run is not None:
+                cache: dict[tuple[float, float], morning_mod.Today | None] = {}
+                for sub in subs:
+                    pos = (sub.lat, sub.lon)
+                    if pos not in cache:
+                        cache[pos] = self._today_at(run, field, sub, now)
+                    alert = morning_candidate(sub, cache[pos])
+                    if alert is not None and allowed(sub, alert, now):
+                        work.append((sub, alert))
+            self._send(work, stats, now)
+            if subs:
+                self.last_morning_run = stats
+            return stats
+
+    def _today_at(self, run, field, sub: Subscription, now: datetime) -> morning_mod.Today | None:
+        grid = run.fine_grid
+        if not grid.contains(sub.lat, sub.lon):
+            return None
+        iy, ix = grid.index(sub.lat, sub.lon)
+        series = {k: run.series("fine", k, iy, ix) for k in morning_mod.LAYERS}
+        pm = self.pm.series(field, sub.lat, sub.lon) if field is not None and self.pm is not None else None
+        return morning_mod.outlook(run.times, series, now, pm)
+
     def _send(self, work: list[tuple[Subscription, Alert]], stats: dict, now: datetime) -> None:
         stats["alerts"] = len(work)
         if not work:
@@ -291,7 +429,7 @@ class PushDispatcher:
         try:
             self.sender(sub, alert.payload(), ttl=TTL_S[alert.kind], urgent=alert.urgent)
         except PushGone:
-            self.store.delete(sub.id)
+            self.store.delete(sub.device or sub.id)
             return "removed"
         except PushFailed as exc:
             log.warning("push to subscription %s failed: %s", sub.id[:8], exc)
