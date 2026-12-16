@@ -4,7 +4,8 @@ import { Frost, useSvgId } from './Frost';
 
 /**
  * A weather condition as a small picture (24x24) in frosted glass: a frosted cloud (or disc) in front of the
- * sun, moon or another cloud, tinted by the weather (warm, rain blue, storm yellow). Colours come from CSS (.cond-*).
+ * sun or moon and a coloured copy of itself (warm, rain blue, storm violet), seen blurred through the frost.
+ * Colours come from CSS (.cond-*).
  */
 
 function rays(cx: number, cy: number, a: number, b: number): string {
@@ -40,14 +41,14 @@ const drops = (xs: number[], heavy = false) => (
 );
 
 type Tint = 'sun' | 'night' | 'rain' | 'storm' | 'grey';
-type Look = { back?: ReactNode; glass: string; front?: ReactNode; tint?: Tint };
+type Look = { back?: ReactNode; glass: string; front?: ReactNode; tint: Tint };
 
 function look(code: ConditionCode, night: boolean): Look {
   const small = night ? moon(MOON_D) : sun(9, 9, 3.6);
   const warm: Tint = night ? 'night' : 'sun';
   switch (code) {
     case 'clear':
-      return night ? { glass: MOON_BIG_D, tint: 'night' } : { back: sun(12, 12, 4.4), glass: disc(12, 12, 4.9), tint: 'sun' };
+      return night ? { glass: MOON_BIG_D, tint: 'night' } : { back: sun(13.2, 13.2, 4.4), glass: disc(11, 11, 4.6), tint: 'sun' };
     case 'mostly_clear': return { back: small, glass: CLOUD_SMALL, tint: warm };
     case 'partly_cloudy': return { back: small, glass: CLOUD, tint: warm };
     case 'mostly_cloudy': return { back: <>{small}{CLOUD_BACK}</>, glass: CLOUD, tint: 'grey' };
@@ -63,9 +64,10 @@ function look(code: ConditionCode, night: boolean): Look {
 export function ConditionIcon({ code, night = false, size = 24, title }: { code: ConditionCode; night?: boolean; size?: number; title?: string }) {
   const id = useSvgId();
   const { back, glass, front, tint } = look(code, night);
+  const shadow = <path d={glass} transform="translate(2 2)" className={`cond-back cond-back--${tint}`} />;
   return (
     <svg className="cond-icon" viewBox="0 0 24 24" width={size} height={size} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <Frost id={id} back={back} glass={glass} edgeClass="cond-glass" tintClass={tint && `cond-tint cond-tint--${tint}`} />
+      <Frost id={id} back={<>{back}{shadow}</>} glass={glass} edgeClass="cond-glass" />
       {front}
     </svg>
   );

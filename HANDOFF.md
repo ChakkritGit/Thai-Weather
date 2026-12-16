@@ -356,14 +356,14 @@ grain) over a sky gradient with a sun and two soft colour glows; ICON_VERSION 7.
   with flex boxes. `/icons/[size]` serves the static PNGs (sw.js uses /icons/192 and /icons/badge-96).
 - `public/favicon.svg` (old blue mark, linked nowhere since 8fa70b6) removed.
 - Same day ("the icons inside the site too, all of them"): `components/Frost.tsx` draws frosted glass in a 24x24
-  SVG (a tinted pane under a white frost and a tinted edge; per-instance ids from
-  useId). Owner then asked to drop the colour dots and keep only the colour: the pane is evenly tinted
-  (`tintClass`), `back` is drawn only outside the pane, nothing is blurred. `Icon` (31 UI icons): each glyph is
-  glass (filled when `solid`, else a 2.3 tube) tinted by `tone` (`.glass-tint--*`, sky by default), `mark` drawn on
-  top in full ink. `ConditionIcon`: a frosted cloud (or disc) in front of the sun, moon or a back cloud, tinted
-  warm, night, grey, rain or storm; the bolt and drops in front. Frost strength is CSS
-  (`.frost-a/-b`, thinner on dark surfaces, clouds brighter). `LogoMark` (in-app splash) is now the app icon PNG;
-  `ICON_VERSION` lives in `lib/iconVersion.ts` (iconGlyph reads files with node:fs).
+  SVG: `back` is sharp outside the pane and blurred inside it, under a white frost (`.frost-a/-b`, thinner on dark
+  surfaces, brighter for clouds) and a fine grain; per-instance ids from useId. After two rounds (colour dots
+  behind: "odd"; an even tint: "not frosted glass") the owner picked, from a rendered comparison, a coloured copy
+  of the glyph offset (2.2, 2.2) behind the glass. `Icon` (31): glyph glass (filled when `solid`, else a 2.3 tube),
+  copy coloured by `tone` (`.glass-back--*`, sky by default), `mark` on top in full ink. `ConditionIcon`: a frosted
+  cloud (or disc) in front of the sun or moon and its own copy tinted sun, night, grey, rain or storm; bolt and drops
+  in front. `LogoMark` (in-app splash) is now the app icon PNG; `ICON_VERSION` lives in `lib/iconVersion.ts`
+  (iconGlyph reads files with node:fs).
 
 ### Thai Weather: saved places, PM2.5 alerts, morning summary (2026-12-15, Claude)
 

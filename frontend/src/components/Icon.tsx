@@ -3,8 +3,8 @@ import { Frost, useSvgId } from './Frost';
 
 /**
  * Frosted-glass icon set (24x24, no icon font). `d` is the glass, filled when `solid` and stroked as a tube;
- * `mark` is detail drawn on the glass; `tone` tints the glass (sky by default). Glass edge and marks take
- * currentColor, so states still colour the icon.
+ * `mark` is detail drawn on the glass; behind the glass sits a copy of the glyph in the colour of `tone` (sky by
+ * default), offset down-right, so the glass shows it blurred where they overlap. The edge takes currentColor.
  */
 type Tone = 'sky' | 'sun' | 'rain' | 'storm' | 'heat' | 'night' | 'warn' | 'ice' | 'leaf' | 'pink' | 'haze';
 type Spec = { d: string; solid?: boolean; mark?: string; tone?: Tone };
@@ -71,7 +71,14 @@ export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGEle
       overflow="visible"
       {...props}
     >
-      <Frost id={id} glass={s.d} solid={s.solid} width={GLASS} edgeClass="glass-edge" tintClass={`glass-tint glass-tint--${s.tone ?? 'sky'}`} />
+      <Frost
+        id={id}
+        back={<path d={s.d} transform="translate(2.2 2.2)" className={`glass-back glass-back--${s.tone ?? 'sky'}`} fill={s.solid ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={GLASS} />}
+        glass={s.d}
+        solid={s.solid}
+        width={GLASS}
+        edgeClass="glass-edge"
+      />
       {s.mark && <path d={s.mark} className="glass-mark" stroke="currentColor" strokeWidth={1.6} />}
     </svg>
   );

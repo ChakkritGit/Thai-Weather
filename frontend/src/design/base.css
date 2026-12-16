@@ -1944,26 +1944,25 @@ h1.home-title {
 .cond-rain { stroke: #2f8fd8; }
 .cond-rain--heavy { stroke-width: 2.1; }
 .cond-bolt { fill: #f7b51c; stroke: none; }
-.cond-tint { opacity: 0.32; }
-.cond-tint--sun { fill: #f6ae1f; }
-.cond-tint--night { fill: #8f9cff; }
-.cond-tint--rain { fill: #2f8fd8; }
-.cond-tint--storm { fill: #7a6fd0; }
-.cond-tint--grey { fill: #8aa3bd; }
-/* components/Icon: the glass tint (by meaning) and the glass edge */
-.glass-tint { opacity: 0.45; }
+.cond-back { stroke: none; }
+.cond-back--sun { fill: #f6ae1f; }
+.cond-back--night { fill: #8f9cff; }
+.cond-back--rain { fill: #2f8fd8; }
+.cond-back--storm { fill: #7a6fd0; }
+.cond-back--grey { fill: #8aa3bd; }
+.frost-grain { opacity: 0.5; }
+/* components/Icon: the coloured copy behind the glass (by meaning) and the glass edge */
+.glass-back { opacity: 0.95; }
 /* detail on the glass in full ink, so it reads on any tint */
 .glass-mark { stroke: var(--color-fg-default); }
 /* the frost: bright on light surfaces; thinner on dark ones so marks and the glow behind still read */
-.frost-a { stop-opacity: 0.72; }
-.frost-b { stop-opacity: 0.22; }
-:root[data-theme='dark'] .frost-a { stop-opacity: 0.4; }
-:root[data-theme='dark'] .frost-b { stop-opacity: 0.08; }
-:root[data-theme='dark'] :is(.glass-tint, .cond-tint) { opacity: 0.62; }
+.frost-a { stop-opacity: 0.75; }
+.frost-b { stop-opacity: 0.3; }
+:root[data-theme='dark'] .frost-a { stop-opacity: 0.5; }
+:root[data-theme='dark'] .frost-b { stop-opacity: 0.12; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .frost-a { stop-opacity: 0.4; }
-  :root:not([data-theme='light']) .frost-b { stop-opacity: 0.08; }
-  :root:not([data-theme='light']) :is(.glass-tint, .cond-tint) { opacity: 0.62; }
+  :root:not([data-theme='light']) .frost-a { stop-opacity: 0.5; }
+  :root:not([data-theme='light']) .frost-b { stop-opacity: 0.12; }
 }
 /* clouds stay bright white glass on dark surfaces too */
 .cond-icon .frost-a { stop-opacity: 0.85; }
@@ -1974,17 +1973,17 @@ h1.home-title {
   :root:not([data-theme='light']) .cond-icon .frost-a { stop-opacity: 0.7; }
   :root:not([data-theme='light']) .cond-icon .frost-b { stop-opacity: 0.28; }
 }
-.glass-tint--sky { fill: #2fb5f0; }
-.glass-tint--sun { fill: #f6ae1f; }
-.glass-tint--rain { fill: #2f8fd8; }
-.glass-tint--storm { fill: #f7c21c; }
-.glass-tint--heat { fill: #ff6a3d; }
-.glass-tint--night { fill: #8f9cff; }
-.glass-tint--warn { fill: #ff9a1f; }
-.glass-tint--ice { fill: #6fd6ff; }
-.glass-tint--leaf { fill: #3cc48a; }
-.glass-tint--pink { fill: #ff5fa2; }
-.glass-tint--haze { fill: #a98bff; }
+.glass-back--sky { color: #2fb5f0; }
+.glass-back--sun { color: #f6ae1f; }
+.glass-back--rain { color: #2f8fd8; }
+.glass-back--storm { color: #f7c21c; }
+.glass-back--heat { color: #ff6a3d; }
+.glass-back--night { color: #8f9cff; }
+.glass-back--warn { color: #ff9a1f; }
+.glass-back--ice { color: #6fd6ff; }
+.glass-back--leaf { color: #3cc48a; }
+.glass-back--pink { color: #ff5fa2; }
+.glass-back--haze { color: #a98bff; }
 .glass-edge { stroke: currentColor; stroke-opacity: 0.38; fill-opacity: 0.1; }
 
 /* ---------------------------------------------------------------- point panel: conditions, details, 10 days */
