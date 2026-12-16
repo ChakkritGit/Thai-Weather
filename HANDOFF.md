@@ -356,10 +356,12 @@ grain) over a sky gradient with a sun and two soft colour glows; ICON_VERSION 7.
   with flex boxes. `/icons/[size]` serves the static PNGs (sw.js uses /icons/192 and /icons/badge-96).
 - `public/favicon.svg` (old blue mark, linked nowhere since 8fa70b6) removed.
 - Same day ("the icons inside the site too, all of them"): `components/Frost.tsx` draws frosted glass in a 24x24
-  SVG (what is behind is sharp outside the pane and blurred under a white frost inside it; per-instance ids from
-  useId). `Icon` (31 UI icons): each glyph is glass (filled when `solid`, else a 2.3 tube) over a coloured light
-  (`light` [cx, cy, r], `tone` -> `.glass-light--*`), `mark` drawn on top. `ConditionIcon`: sun, moon, lightning,
-  a rain glow or a back cloud behind a frosted cloud (or a frosted disc for clear). Frost strength is CSS
+  SVG (a tinted pane under a white frost and a tinted edge; per-instance ids from
+  useId). Owner then asked to drop the colour dots and keep only the colour: the pane is evenly tinted
+  (`tintClass`), `back` is drawn only outside the pane, nothing is blurred. `Icon` (31 UI icons): each glyph is
+  glass (filled when `solid`, else a 2.3 tube) tinted by `tone` (`.glass-tint--*`, sky by default), `mark` drawn on
+  top in full ink. `ConditionIcon`: a frosted cloud (or disc) in front of the sun, moon or a back cloud, tinted
+  warm, night, grey, rain or storm; the bolt and drops in front. Frost strength is CSS
   (`.frost-a/-b`, thinner on dark surfaces, clouds brighter). `LogoMark` (in-app splash) is now the app icon PNG;
   `ICON_VERSION` lives in `lib/iconVersion.ts` (iconGlyph reads files with node:fs).
 

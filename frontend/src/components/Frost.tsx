@@ -8,9 +8,9 @@ export function useSvgId(): string {
 const BOX = { maskUnits: 'userSpaceOnUse', x: -4, y: -4, width: 32, height: 32 } as const;
 
 /**
- * Frosted glass in a 24x24 icon: `back` is drawn sharp where the glass is not, and blurred under a white
- * frost where it is (what a frosted pane does to the light behind it). `glass` is the pane's outline:
- * a path filled when `solid`, and stroked `width` wide (open strokes become glass tubes).
+ * Frosted glass in a 24x24 icon: `back` is drawn only where the glass is not; inside the pane an even
+ * colour (`tintClass`) sits under a white frost. `glass` is the pane's outline: a path filled when `solid`,
+ * and stroked `width` wide (open strokes become glass tubes).
  */
 export function Frost({
   id,
@@ -19,7 +19,7 @@ export function Frost({
   solid = true,
   width = 0,
   edgeClass,
-  blur = 1.4,
+  tintClass,
 }: {
   id: string;
   back?: ReactNode;
@@ -27,7 +27,7 @@ export function Frost({
   solid?: boolean;
   width?: number;
   edgeClass: string;
-  blur?: number;
+  tintClass?: string;
 }) {
   const fill = (c: string) => (solid ? c : 'none');
   return (
@@ -40,9 +40,6 @@ export function Frost({
           <rect x={-4} y={-4} width={32} height={32} fill="#fff" />
           <path d={glass} fill={fill('#000')} stroke="#000" strokeWidth={width + 1.2} />
         </mask>
-        <filter id={`${id}b`} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation={blur} />
-        </filter>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="0.4" y2="1">
           <stop offset="0" className="frost-a" stopColor="#fff" />
           <stop offset="1" className="frost-b" stopColor="#fff" />
@@ -51,7 +48,7 @@ export function Frost({
       {back && <g mask={`url(#${id}o)`}>{back}</g>}
       <path d={glass} className={edgeClass} fill={fill('currentColor')} strokeWidth={width + 1.2} />
       <g mask={`url(#${id}i)`}>
-        {back && <g filter={`url(#${id}b)`}>{back}</g>}
+        {tintClass && <rect x={-4} y={-4} width={32} height={32} className={tintClass} />}
         <rect x={-4} y={-4} width={32} height={32} fill={`url(#${id}g)`} />
       </g>
     </>
