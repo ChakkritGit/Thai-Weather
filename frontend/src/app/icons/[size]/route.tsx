@@ -1,25 +1,28 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
-import { IconGlyph, type IconMode } from '@/lib/iconGlyph';
+import { IconGlyph } from '@/lib/iconGlyph';
 
-/** PWA / notification icons, rendered once at build time: /icons/192, /icons/512, /icons/maskable-512, /icons/badge-96, /icons/apple-180. */
+/** PWA / notification icons, built once: /icons/192, /icons/512, /icons/maskable-512, /icons/badge-96, /icons/apple-180. */
 export const dynamic = 'force-static';
 
-const SPECS: Record<string, { px: number; mode: IconMode }> = {
-  // opaque full-bleed: iOS rejects home-screen icons with transparent corners (it masks them itself)
-  '192': { px: 192, mode: 'apple' },
-  '512': { px: 512, mode: 'apple' },
-  'maskable-512': { px: 512, mode: 'maskable' },
-  'badge-96': { px: 96, mode: 'badge' },
-  // apple-touch-icon: full-bleed, iOS rounds the corners itself
-  'apple-180': { px: 180, mode: 'apple' },
+// the colour icons are the static renders in public/ (scripts/app-icon); only the badge is drawn here
+const FILES: Record<string, string> = {
+  '192': 'app-icons/icon-192.png',
+  '512': 'app-icons/icon-512.png',
+  'maskable-512': 'app-icons/maskable-512.png',
+  'apple-180': 'apple-touch-icon.png',
 };
 
 export function generateStaticParams() {
-  return Object.keys(SPECS).map((size) => ({ size }));
+  return [...Object.keys(FILES), 'badge-96'].map((size) => ({ size }));
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ size: string }> }) {
-  const spec = SPECS[(await params).size];
-  if (!spec) return new Response('Not found', { status: 404 });
-  return new ImageResponse(<IconGlyph size={spec.px} mode={spec.mode} />, { width: spec.px, height: spec.px });
+  const size = (await params).size;
+  if (size === 'badge-96') return new ImageResponse(<IconGlyph size={96} mode="badge" />, { width: 96, height: 96 });
+  const file = FILES[size];
+  if (!file) return new Response('Not found', { status: 404 });
+  const body = await readFile(join(process.cwd(), 'public', file));
+  return new Response(new Uint8Array(body), { headers: { 'Content-Type': 'image/png' } });
 }

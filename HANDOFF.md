@@ -345,6 +345,17 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Thai Weather: frosted-glass app icon (2026-12-16, Claude)
+
+The owner asked for the icon as frosted glass. The 3x3 grid mark now sits on a frosted pane (backdrop blur,
+grain) over a sky gradient with a sun and two soft colour glows; ICON_VERSION 7.
+- Source: `frontend/scripts/app-icon/art.html` (`?s=<px>&m=full|maskable|small`); `render.cjs` renders every static
+  PNG in `public/` (apple-touch-icon*, app-icons/icon-32/192/512, maskable-512) with Playwright Chromium
+  (`PLAYWRIGHT=<path to node_modules/playwright>`), plus `app-icons/art-768.jpg` for satori.
+- `IconGlyph mode="any"` (launch screens, OG cards) embeds art-768.jpg; only the notification badge is still drawn
+  with flex boxes. `/icons/[size]` serves the static PNGs (sw.js uses /icons/192 and /icons/badge-96).
+- `public/favicon.svg` (old blue mark, linked nowhere since 8fa70b6) removed.
+
 ### Thai Weather: saved places, PM2.5 alerts, morning summary (2026-12-15, Claude)
 
 The owner picked three features: PM2.5 alerts, several saved places, a morning summary. Done in 4facca9:
