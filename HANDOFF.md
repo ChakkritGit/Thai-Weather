@@ -363,6 +363,9 @@ grain) over a sky gradient with a sun and two soft colour glows; ICON_VERSION 7.
   set except that clouds are frosted glass (`Frosted`): the sun, moon or far cloud behind shows blurred under a
   white frost (`.cond-frost-a/-b`). Per-instance ids: `lib/svgId.ts`. `LogoMark` (in-app splash) is the app icon PNG;
   `ICON_VERSION` lives in `lib/iconVersion.ts` (iconGlyph reads files with node:fs).
+- Then the details tiles: the PM2.5 level dot is a glass bead (`.aq-dot`: colour via inline `backgroundColor`, a CSS
+  highlight on top) and `MoonPhase` is a frosted glass moon (lit part blurred under a white frost, warmer lit colour
+  on light surfaces so the phase still reads).
 
 ### Thai Weather: saved places, PM2.5 alerts, morning summary (2026-12-15, Claude)
 

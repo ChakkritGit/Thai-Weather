@@ -6,6 +6,7 @@ import { fmtDay, fmtHour, fmtNum, fmtStep } from '../lib/format';
 import { pmColor, pmLabel } from '../lib/pmField';
 import type { Lang } from '../i18n/dict';
 import { ConditionIcon } from './ConditionIcon';
+import { useSvgId } from '@/lib/svgId';
 
 const UV_LEVELS: [number, string, string][] = [
   [3, 'ต่ำ', 'Low'],
@@ -79,7 +80,7 @@ export function DetailsGrid({ fc, hour, lang, pmForecast }: {
               {fmtNum(pmForecast.ug, 0)} <small>µg/m³</small>
             </span>
             <span className="detail-sub">
-              <i className="aq-dot" style={{ background: `rgb(${pmColor(pmForecast.ug).join(',')})` }} /> {pmLabel(pmForecast.ug, th)}
+              <i className="aq-dot" style={{ backgroundColor: `rgb(${pmColor(pmForecast.ug).join(',')})` }} /> {pmLabel(pmForecast.ug, th)}
             </span>
             <span className="detail-sub subtle">
               FMI SILAM · {th ? 'ปรับด้วยสถานี' : 'station-adjusted'} · {fmtStep(pmForecast.time, lang)}
@@ -92,7 +93,7 @@ export function DetailsGrid({ fc, hour, lang, pmForecast }: {
               {fmtNum(air.pm25, 0)} <small>µg/m³</small>
             </span>
             <span className="detail-sub">
-              <i className="aq-dot" style={{ background: air.color ?? 'var(--color-fg-subtle)' }} /> {th ? air.label_th : air.label_en}
+              <i className="aq-dot" style={{ backgroundColor: air.color ?? 'var(--color-fg-subtle)' }} /> {th ? air.label_th : air.label_en}
             </span>
             <span className="detail-sub subtle">
               {th ? air.station.name_th : air.station.name_en || air.station.name_th} · {fmtNum(air.station.distance_km, 0)} {th ? 'กม.' : 'km'} · {fmtHour(air.time, lang)}
@@ -129,8 +130,9 @@ function Tile({ label, value, unit, sub }: { label: string; value: string; unit?
   );
 }
 
-/** The lit part of the moon as seen from Thailand (waxing: lit on the right). */
+/** The lit part of the moon as seen from Thailand (waxing: lit on the right), seen through frosted glass. */
 function MoonPhase({ phase }: { phase: number }) {
+  const id = useSvgId();
   const r = 8;
   const k = Math.cos(2 * Math.PI * phase); // 1 new, -1 full
   const waxing = phase < 0.5;
@@ -141,8 +143,18 @@ function MoonPhase({ phase }: { phase: number }) {
     : `M10 2 A${r} ${r} 0 0 0 10 18 A${rx} ${r} 0 0 ${k > 0 ? 1 : 0} 10 2Z`;
   return (
     <svg viewBox="0 0 20 20" width={20} height={20} aria-hidden="true" className="moon-phase">
+      <defs>
+        <clipPath id={`${id}c`}><circle cx="10" cy="10" r={r} /></clipPath>
+        <filter id={`${id}b`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.8" /></filter>
+        <linearGradient id={`${id}g`} x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0" className="moon-frost" stopColor="#fff" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
       <circle cx="10" cy="10" r={r} className="moon-dark" />
-      <path d={lit} className="moon-lit" />
+      <g clipPath={`url(#${id}c)`}><path d={lit} className="moon-lit" filter={`url(#${id}b)`} /></g>
+      <circle cx="10" cy="10" r={r} fill={`url(#${id}g)`} />
+      <circle cx="10" cy="10" r={r} className="moon-edge" />
     </svg>
   );
 }

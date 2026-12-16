@@ -1972,10 +1972,24 @@ h1.home-title {
 .detail-value small { font-family: var(--font-family-sans); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); color: var(--color-fg-muted); }
 .detail-sub { font-size: var(--font-size-xs); color: var(--color-fg-muted); overflow-wrap: anywhere; }
 .detail-moon { display: flex; align-items: center; gap: 6px; font-size: 1.05rem; }
-.aq-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: 1px; }
+/* the air-quality level as a small glass bead: its colour under a highlight and a soft rim */
+.aq-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: 0;
+  background-image: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.25) 38%, rgb(255 255 255 / 0) 62%);
+  box-shadow: inset 0 -1px 2px rgb(0 0 0 / 0.18), inset 0 0 0 0.5px rgb(0 0 0 / 0.15);
+}
 .moon-phase { flex: none; }
-.moon-dark { fill: var(--color-bg-muted); stroke: var(--color-border-strong); stroke-width: 0.6; }
-.moon-lit { fill: #f3e7b3; }
+/* frosted glass moon (ExtendedForecast MoonPhase): the lit part glows blurred under a white frost */
+.moon-dark { fill: var(--color-bg-muted); }
+.moon-lit { fill: #ecc24a; }
+.moon-frost { stop-opacity: 0.45; }
+:root[data-theme='dark'] .moon-lit { fill: #f3e7b3; }
+:root[data-theme='dark'] .moon-frost { stop-opacity: 0.3; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .moon-lit { fill: #f3e7b3; }
+  :root:not([data-theme='light']) .moon-frost { stop-opacity: 0.3; }
+}
+.moon-edge { fill: none; stroke: var(--color-border-strong); stroke-width: 0.8; }
 .tenday { list-style: none; margin: 0; padding: 0; display: grid; }
 .tenday-row {
   display: grid;
