@@ -148,9 +148,7 @@ button {
   flex: none;
   display: block;
 }
-.brand-mark .tile { fill: var(--color-accent-default); }
-.brand-mark .glyph { fill: var(--color-fg-onAccent); }
-.brand-mark .glyph-soft { fill: var(--color-fg-onAccent); opacity: 0.55; }
+.brand-mark { border-radius: 22.5%; }
 .clock {
   grid-column: 1;
   justify-self: start;
@@ -1937,14 +1935,49 @@ h1.home-title {
 
 /* ---------------------------------------------------------------- weather condition icons */
 .cond-icon { flex: none; overflow: visible; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.cond-sun { stroke: #f2a516; fill: color-mix(in srgb, #f2a516 22%, transparent); }
-.cond-sun path { fill: none; }
-.cond-moon { stroke: #9aa6ff; fill: color-mix(in srgb, #9aa6ff 25%, transparent); }
-.cond-cloud { stroke: var(--color-fg-muted); fill: var(--color-bg-surface); }
-.cond-cloud--back { fill: none; opacity: 0.7; }
+/* frosted glass (components/Frost): what sits behind the pane, then the pane's tinted edge */
+.cond-sun circle { fill: #f6ae1f; stroke: none; }
+.cond-sun path { stroke: #f2a516; fill: none; }
+.cond-moon { fill: #8f9cff; stroke: none; }
+.cond-cloud-back { fill: color-mix(in srgb, var(--color-fg-muted) 40%, #9cc0e4); stroke: none; }
+.cond-rain-glow { fill: #2f8fd8; }
+.cond-fog-glow { fill: color-mix(in srgb, var(--color-fg-muted) 60%, #9fb8d0); }
+.cond-glass { color: var(--color-fg-muted); stroke: currentColor; stroke-opacity: 0.5; fill-opacity: 0.1; }
 .cond-rain { stroke: #2f8fd8; }
 .cond-rain--heavy { stroke-width: 2.1; }
-.cond-bolt { stroke: #f2a516; stroke-width: 1.9; fill: none; }
+.cond-bolt { fill: #f7b51c; stroke: none; }
+/* components/Icon: the coloured light behind each glass glyph, and the glass edge */
+.glass-light { opacity: 0.9; }
+/* the frost: bright on light surfaces; thinner on dark ones so marks and the glow behind still read */
+.frost-a { stop-opacity: 0.72; }
+.frost-b { stop-opacity: 0.22; }
+:root[data-theme='dark'] .frost-a { stop-opacity: 0.4; }
+:root[data-theme='dark'] .frost-b { stop-opacity: 0.08; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .frost-a { stop-opacity: 0.4; }
+  :root:not([data-theme='light']) .frost-b { stop-opacity: 0.08; }
+}
+/* clouds stay bright white glass on dark surfaces too */
+.cond-icon .frost-a { stop-opacity: 0.85; }
+.cond-icon .frost-b { stop-opacity: 0.4; }
+:root[data-theme='dark'] .cond-icon .frost-a { stop-opacity: 0.7; }
+:root[data-theme='dark'] .cond-icon .frost-b { stop-opacity: 0.28; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cond-icon .frost-a { stop-opacity: 0.7; }
+  :root:not([data-theme='light']) .cond-icon .frost-b { stop-opacity: 0.28; }
+}
+.glass-light--sky { fill: #2fb5f0; }
+.glass-light--sun { fill: #f6ae1f; }
+.glass-light--rain { fill: #2f8fd8; }
+.glass-light--storm { fill: #f7c21c; }
+.glass-light--heat { fill: #ff6a3d; }
+.glass-light--night { fill: #8f9cff; }
+.glass-light--warn { fill: #ff9a1f; }
+.glass-light--ice { fill: #6fd6ff; }
+.glass-light--leaf { fill: #3cc48a; }
+.glass-light--pink { fill: #ff5fa2; }
+.glass-light--haze { fill: #a98bff; }
+.glass-edge { stroke: currentColor; stroke-opacity: 0.38; fill-opacity: 0.1; }
 
 /* ---------------------------------------------------------------- point panel: conditions, details, 10 days */
 .hero-cond { align-self: center; display: grid; justify-items: center; gap: 2px; font-size: var(--font-size-xs); color: var(--color-fg-muted); text-align: center; }

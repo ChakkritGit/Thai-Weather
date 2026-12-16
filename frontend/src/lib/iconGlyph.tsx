@@ -12,11 +12,7 @@ export type IconMode =
   /** white mark on transparent: the monochrome status-bar badge of a notification */
   | 'badge';
 
-/**
- * Bump when the icon changes, so installed apps and iOS's icon cache pick up the new image.
- * Regenerate the PNGs with scripts/app-icon/render.cjs.
- */
-export const ICON_VERSION = 7;
+export { ICON_VERSION } from './iconVersion';
 
 let art: string | undefined;
 
