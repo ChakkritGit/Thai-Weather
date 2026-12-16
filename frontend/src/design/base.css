@@ -1935,56 +1935,33 @@ h1.home-title {
 
 /* ---------------------------------------------------------------- weather condition icons */
 .cond-icon { flex: none; overflow: visible; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-/* frosted glass (components/Frost): what sits behind the pane, then the pane's tinted edge */
-.cond-sun circle { fill: #f6ae1f; stroke: none; }
-.cond-sun path { stroke: #f2a516; fill: none; }
-.cond-moon { fill: #8f9cff; stroke: none; }
-.cond-cloud-back { fill: color-mix(in srgb, var(--color-fg-muted) 40%, #9cc0e4); stroke: none; }
-.cond-glass { color: var(--color-fg-muted); stroke: currentColor; stroke-opacity: 0.5; fill-opacity: 0.1; }
+.cond-sun { stroke: #f2a516; fill: color-mix(in srgb, #f2a516 22%, transparent); }
+.cond-sun path { fill: none; }
+.cond-moon { stroke: #9aa6ff; fill: color-mix(in srgb, #9aa6ff 25%, transparent); }
+.cond-cloud { stroke: var(--color-fg-muted); fill: var(--color-bg-surface); }
+.cond-cloud--back { fill: none; opacity: 0.7; }
 .cond-rain { stroke: #2f8fd8; }
 .cond-rain--heavy { stroke-width: 2.1; }
-.cond-bolt { fill: #f7b51c; stroke: none; }
-.cond-back { stroke: none; }
-.cond-back--sun { fill: #f6ae1f; }
-.cond-back--night { fill: #8f9cff; }
-.cond-back--rain { fill: #2f8fd8; }
-.cond-back--storm { fill: #7a6fd0; }
-.cond-back--grey { fill: #8aa3bd; }
-.frost-grain { opacity: 0.5; }
-/* components/Icon: the coloured copy behind the glass (by meaning) and the glass edge */
-.glass-back { opacity: 0.95; }
-/* detail on the glass in full ink, so it reads on any tint */
-.glass-mark { stroke: var(--color-fg-default); }
-/* the frost: bright on light surfaces; thinner on dark ones so marks and the glow behind still read */
-.frost-a { stop-opacity: 0.75; }
-.frost-b { stop-opacity: 0.3; }
-:root[data-theme='dark'] .frost-a { stop-opacity: 0.5; }
-:root[data-theme='dark'] .frost-b { stop-opacity: 0.12; }
+.cond-bolt { stroke: #f2a516; stroke-width: 1.9; fill: none; }
+/* frosted clouds (ConditionIcon Frosted): the surface, the blurred back, a white frost, a lighter edge */
+.cond-cloud--glass { fill: none; stroke-width: 1.4; stroke-opacity: 0.85; }
+.cond-glass-base { fill: var(--color-bg-surface); }
+.cond-frost-a { stop-opacity: 0.85; }
+.cond-frost-b { stop-opacity: 0.5; }
+:root[data-theme='dark'] .cond-frost-a { stop-opacity: 0.6; }
+:root[data-theme='dark'] .cond-frost-b { stop-opacity: 0.28; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .frost-a { stop-opacity: 0.5; }
-  :root:not([data-theme='light']) .frost-b { stop-opacity: 0.12; }
+  :root:not([data-theme='light']) .cond-frost-a { stop-opacity: 0.6; }
+  :root:not([data-theme='light']) .cond-frost-b { stop-opacity: 0.28; }
 }
-/* clouds stay bright white glass on dark surfaces too */
-.cond-icon .frost-a { stop-opacity: 0.85; }
-.cond-icon .frost-b { stop-opacity: 0.4; }
-:root[data-theme='dark'] .cond-icon .frost-a { stop-opacity: 0.7; }
-:root[data-theme='dark'] .cond-icon .frost-b { stop-opacity: 0.28; }
+/* components/Icon: thin frosted glass inside closed shapes */
+.icon-fill { fill-opacity: 0.14; }
+.icon-frost { stop-opacity: 0.7; }
+:root[data-theme='dark'] .icon-frost { stop-opacity: 0.28; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cond-icon .frost-a { stop-opacity: 0.7; }
-  :root:not([data-theme='light']) .cond-icon .frost-b { stop-opacity: 0.28; }
+  :root:not([data-theme='light']) .icon-frost { stop-opacity: 0.28; }
 }
-.glass-back--sky { color: #2fb5f0; }
-.glass-back--sun { color: #f6ae1f; }
-.glass-back--rain { color: #2f8fd8; }
-.glass-back--storm { color: #f7c21c; }
-.glass-back--heat { color: #ff6a3d; }
-.glass-back--night { color: #8f9cff; }
-.glass-back--warn { color: #ff9a1f; }
-.glass-back--ice { color: #6fd6ff; }
-.glass-back--leaf { color: #3cc48a; }
-.glass-back--pink { color: #ff5fa2; }
-.glass-back--haze { color: #a98bff; }
-.glass-edge { stroke: currentColor; stroke-opacity: 0.38; fill-opacity: 0.1; }
+.bottom-nav .lg-tab-tint .icon-fill { fill-opacity: 0.26; }
 
 /* ---------------------------------------------------------------- point panel: conditions, details, 10 days */
 .hero-cond { align-self: center; display: grid; justify-items: center; gap: 2px; font-size: var(--font-size-xs); color: var(--color-fg-muted); text-align: center; }

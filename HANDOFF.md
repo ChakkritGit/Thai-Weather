@@ -355,15 +355,14 @@ grain) over a sky gradient with a sun and two soft colour glows; ICON_VERSION 7.
 - `IconGlyph mode="any"` (launch screens, OG cards) embeds art-768.jpg; only the notification badge is still drawn
   with flex boxes. `/icons/[size]` serves the static PNGs (sw.js uses /icons/192 and /icons/badge-96).
 - `public/favicon.svg` (old blue mark, linked nowhere since 8fa70b6) removed.
-- Same day ("the icons inside the site too, all of them"): `components/Frost.tsx` draws frosted glass in a 24x24
-  SVG: `back` is sharp outside the pane and blurred inside it, under a white frost (`.frost-a/-b`, thinner on dark
-  surfaces, brighter for clouds) and a fine grain; per-instance ids from useId. After two rounds (colour dots
-  behind: "odd"; an even tint: "not frosted glass") the owner picked, from a rendered comparison, a coloured copy
-  of the glyph offset (2.2, 2.2) behind the glass. `Icon` (31): glyph glass (filled when `solid`, else a 2.3 tube),
-  copy coloured by `tone` (`.glass-back--*`, sky by default), `mark` on top in full ink. `ConditionIcon`: a frosted
-  cloud (or disc) in front of the sun or moon and its own copy tinted sun, night, grey, rain or storm; bolt and drops
-  in front. `LogoMark` (in-app splash) is now the app icon PNG; `ICON_VERSION` lives in `lib/iconVersion.ts`
-  (iconGlyph reads files with node:fs).
+- Same day, icons inside the site: three glass styles went live and back (colour dots behind, an even tint, a
+  coloured copy offset behind). The owner then found them hard to read and out of place with the site's line style,
+  and picked, from a side-by-side, the original line icons with thin frosted glass inside: `Icon` keeps the 1.75
+  stroke paths and fills closed bodies (`fill`) with a faint currentColor wash (`.icon-fill`, stronger on the
+  active tab) under a white frost fading downwards (`.icon-frost`, weaker on dark). `ConditionIcon` is the original
+  set except that clouds are frosted glass (`Frosted`): the sun, moon or far cloud behind shows blurred under a
+  white frost (`.cond-frost-a/-b`). Per-instance ids: `lib/svgId.ts`. `LogoMark` (in-app splash) is the app icon PNG;
+  `ICON_VERSION` lives in `lib/iconVersion.ts` (iconGlyph reads files with node:fs).
 
 ### Thai Weather: saved places, PM2.5 alerts, morning summary (2026-12-15, Claude)
 
