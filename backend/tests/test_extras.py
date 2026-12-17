@@ -275,3 +275,29 @@ def test_field_is_pulled_to_the_stations_and_fades_with_distance_and_lead():
     assert out.ug[0, 29, 29] > 45  # ~400 km away: barely changed
     stale = (14.0, 101.0, 18.0, t0 - timedelta(hours=5))
     assert adjust(fl, [stale], now=t0)[1] == 0
+
+
+def test_air_forecast_is_reused_until_the_inputs_change():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from app.engine import products
+    from app.engine.types import Context
+    from app.extras.pmforecast import Field
+
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    fl = Field(13.0, 100.0, 0.2, 0.2, [now + timedelta(hours=h) for h in (0, 24)], np.full((2, 30, 30), 60, np.uint8))
+    reading = SimpleNamespace(lat=14.0, lon=101.0, pm25=18.0, time=now)
+    state = SimpleNamespace(pm=SimpleNamespace(field=fl, updated=now), air=SimpleNamespace(readings=[reading]))
+    products._air_forecast_cache = None
+    first = products.air_forecast(Context(state))
+    body = json.loads(first.body)
+    assert body["stations_used"] == 1 and first.headers["ETag"]
+    again = products.air_forecast(Context(state))
+    assert again.body is first.body  # same encoded bytes, not rebuilt
+    assert products.air_forecast(Context(state, {"if-none-match": first.headers["ETag"]})).status_code == 304
+    state.air.readings = [SimpleNamespace(lat=14.0, lon=101.0, pm25=90.0, time=now)]
+    changed = products.air_forecast(Context(state))
+    assert changed.headers["ETag"] != first.headers["ETag"] and changed.body != first.body
+    products._air_forecast_cache = None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import binascii
+import hashlib
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -207,24 +208,36 @@ def forecast(ctx: Context, lat: float, lon: float, run: Run) -> dict:
     }
 
 
+# The adjusted field depends only on the SILAM field and the station readings still fresh enough to use, which
+# change every 20 min to 3 h; rebuilding and encoding 350 KB on every request cost ~75 ms.
+_air_forecast_cache: tuple[tuple, bytes, str] | None = None
+
+
 def air_forecast(ctx: Context) -> Product:
     """Hourly PM2.5 (µg/m³) on SILAM's 0.2° grid over Thailand for the next 72 hours: one base64 byte per
     cell, rows from the south, adjusted to the Air4Thai stations' latest readings (fading with distance
     and lead time; `stations_used` says how many). Refreshed every 3 hours; 503 until the first fetch."""
-    from ..extras.pmforecast import adjust, to_json
+    global _air_forecast_cache
+    from ..extras.pmforecast import MAX_AGE, adjust, to_json
 
     svc = getattr(ctx.state, "pm", None)
     if svc is None or svc.field is None:
         raise ProductError(503, detail="PM2.5 forecast not available yet")
     air = getattr(ctx.state, "air", None)
     readings = [(r.lat, r.lon, r.pm25, r.time) for r in air.readings] if air else []
-    field, used = adjust(svc.field, readings)
-    body = {"updated": svc.updated.isoformat() if svc.updated else None, "stations_used": used, **to_json(field)}
-    return Product(
-        json.dumps(body, ensure_ascii=False),
-        media_type="application/json",
-        headers={"Cache-Control": "public, max-age=900"},
-    )
+    now = datetime.now(UTC)
+    fresh = tuple(r for r in readings if r[2] >= 0 and now - r[3] <= MAX_AGE)
+    key = (id(svc.field), svc.updated, fresh)
+    cached = _air_forecast_cache
+    if cached is None or cached[0] != key:
+        field, used = adjust(svc.field, list(fresh), now)
+        body = {"updated": svc.updated.isoformat() if svc.updated else None, "stations_used": used, **to_json(field)}
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        cached = _air_forecast_cache = (key, data, f'"{hashlib.sha256(data).hexdigest()[:20]}"')
+    headers = {"Cache-Control": "public, max-age=900", "ETag": cached[2]}
+    if ctx.headers.get("if-none-match") == cached[2]:
+        return Product(status_code=304, headers=headers)
+    return Product(cached[1], media_type="application/json", headers=headers)
 
 
 def air_stations(ctx: Context) -> Product:
