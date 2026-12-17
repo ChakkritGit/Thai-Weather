@@ -282,6 +282,19 @@ container as the server down: a Dock alert and a push, 2026-12-07):
 - **gRPC pilot live (2026-12-14):** health's calls to rooms, sync, reminders and chat (alerts) go over gRPC
   (h2c, internal networks; `deploy/apps/rust-services/runtime/README.md`). The owner chose Rust-to-Rust first;
   next steps, only if asked: Next to Rust (the Python worker's socket costs 0.5 ms a call: not worth gRPC). Browsers stay on HTTP/JSON.
+  2026-12-17, owner asked for Next to Rust: measured first from inside the weather web container (Bun 1.4.2), read-only.
+  Plain `fetch` (HTTP/1.1 keep-alive) to rooms `/health` p50 0.19 ms; h2c `Probe/Status` to rooms 0.5-0.6 ms; JSON.parse
+  of the biggest SSR payload (provinces, 82 KB) 0.9 ms. SSR calls are server work, not transport (meta 8 ms,
+  alerts 11, verification 3, provinces 90), and most go through Next's data cache (`revalidate`). Bun's
+  `node:http2` ends normal gRPC calls but never closes a stream on a trailers-only reply (every gRPC error), so
+  grpc-js/Connect on Bun would need a workaround. Not adopted: no gain. Browser gRPC-Web also rejected (protobuf
+  runtime in every page, POST loses caching, the public API stays JSON anyway). The 90 ms led to 5641fed:
+  `provinces()` rebuilt the day-coverage table once per province (7,392 strftime calls); now once, 87 -> 5 ms,
+  output identical on the live run.
+  Deployed 2026-12-17 07:24 UTC: backend tests in the new image 365 passed; API recreated with the refresher idle
+  and run 20261217T0600Z 0.6 h old (same run after, no new fetch); `/api/v1/provinces` 11-15 ms end to end inside
+  the VPS. Rollback: `thai-weather-api:rollback-20261217`, which `verify` still runs (recreated on it earlier the
+  same day); untag it when verify is next recreated.
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
