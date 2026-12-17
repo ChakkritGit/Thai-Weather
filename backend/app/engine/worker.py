@@ -9,6 +9,7 @@ URL forwarding, subprocess per request, base64 grids or public worker port.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -65,10 +66,34 @@ OPS = {
 }
 
 
+# JSON reads a browser asks for again: a strong tag of the exact body lets an unchanged answer be a 304
+# (the public JSON had none, so every repeat visit downloaded provinces' 83 KB again).
+TAGGED = {"meta", "point", "forecast", "provinces", "province", "alerts", "air_stations", "nowcast", "nowcast_frames"}
+
+
+def _json(result: dict) -> bytes:
+    return json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def with_etag(result: Product | dict, if_none_match: str) -> Product | dict:
+    """``result`` with an ETag over its body, or a 304 when the client already holds that body."""
+    if isinstance(result, Product):
+        if result.status_code != 200 or result.media_type != "application/json" or "ETag" in result.headers:
+            return result
+        body, headers = result.body, dict(result.headers)
+    else:
+        body, headers = _json(result), {}
+    tag = f'"{hashlib.sha256(body).hexdigest()[:20]}"'
+    headers["ETag"] = tag
+    if tag in {t.strip().removeprefix("W/") for t in if_none_match.split(",")}:
+        return Product(status_code=304, headers=headers)
+    return Product(body, headers=headers, media_type="application/json")
+
+
 def encode(result: Product | dict, status: int = 200) -> tuple[bytes, bytes]:
     if not isinstance(result, Product):
         result = Product(
-            json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+            _json(result),
             status_code=status,
             media_type="application/json",
         )
@@ -109,7 +134,10 @@ def dispatch(state: Services, message: dict) -> tuple[bytes, bytes]:
             args["ctx"] = ctx
         if needs_run:
             args["run"] = p.current_run(ctx)
-        return encode(func(**args), status=202 if op == "trigger_run" else 200)
+        out = func(**args)
+        if op in TAGGED:
+            out = with_etag(out, etag)
+        return encode(out, status=202 if op == "trigger_run" else 200)
     except ValidationError as exc:
         # Do not echo subscription credentials or observations into errors/logs.
         errors = [{"loc": ["body", *e["loc"]], "type": e["type"], "msg": e["msg"]} for e in exc.errors()]

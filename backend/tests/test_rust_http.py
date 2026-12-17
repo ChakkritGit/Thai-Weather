@@ -146,9 +146,14 @@ def test_real_http_matches_json_binary_and_cache_contracts(rust, oracle, path):
         assert actual.json() == expected.json()
     else:
         assert actual.content == expected.content
-    for name in ("content-type", "cache-control", "etag", "last-modified", "x-grid-ny", "x-grid-nx", "x-run-id"):
+    for name in ("content-type", "cache-control", "last-modified", "x-grid-ny", "x-grid-nx", "x-run-id"):
         assert actual.headers.get(name) == expected.headers.get(name)
-    if "etag" in expected.headers and not path.startswith("/geo/"):
+    # JSON reads the legacy API sent untagged now carry a strong ETag (2026-12-17); everything else is unchanged
+    newly_tagged = "etag" not in expected.headers and actual.status_code == 200 and "etag" in actual.headers
+    assert newly_tagged or actual.headers.get("etag") == expected.headers.get("etag")
+    if newly_tagged:
+        assert "json" in actual.headers["content-type"]
+    if ("etag" in expected.headers or newly_tagged) and not path.startswith("/geo/"):
         cached = rust.get(path, headers={"If-None-Match": actual.headers["etag"]})
         assert cached.status_code == 304 and cached.content == b""
 

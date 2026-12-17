@@ -17,7 +17,7 @@ from oracle.routes import router
 
 from app.config import Settings
 from app.engine.runtime import Services
-from app.engine.worker import MAX_REQUEST, dispatch, serve
+from app.engine.worker import MAX_REQUEST, TAGGED, dispatch, serve
 from app.push.service import PushService
 from app.push.vapid import b64url, generate
 from app.scheduler import Refresher
@@ -79,8 +79,18 @@ def test_worker_matches_the_legacy_read_contract(state, op, args, url):
     metadata, body = result(state, op, args)
     assert metadata["status"] == expected.status_code
     assert json.loads(body) == expected.json()
-    for name in ("content-type", "cache-control", "etag", "x-grid-ny", "x-grid-nx"):
+    for name in ("content-type", "cache-control", "x-grid-ny", "x-grid-nx"):
         assert metadata["headers"].get(name) == expected.headers.get(name)
+    tag = metadata["headers"].get("etag")
+    if "etag" in expected.headers or metadata["status"] != 200 or "json" not in metadata["headers"]["content-type"]:
+        assert tag == expected.headers.get("etag")
+    elif op in TAGGED:
+        # new since 2026-12-17: the legacy API sent these untagged
+        assert tag and tag.startswith('"') and len(tag) == 22
+        cached, content = result(state, op, args, f"W/{tag}")
+        assert cached["status"] == 304 and content == b"" and cached["headers"]["etag"] == tag
+    else:
+        assert tag is None
 
 
 @pytest.mark.parametrize("name", ["hillshade", "thai", "elevation"])
