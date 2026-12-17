@@ -269,8 +269,8 @@ def _day_coverage(run: Run) -> dict[str, dict]:
     return out
 
 
-def _province_days(run: Run, i: int) -> list[dict]:
-    cover = _day_coverage(run)
+def _province_days(run: Run, i: int, cover: dict[str, dict] | None = None) -> list[dict]:
+    cover = _day_coverage(run) if cover is None else cover
     out = []
     for day in run.provinces["days"]:
         c = cover.get(day["date"], {})
@@ -280,9 +280,10 @@ def _province_days(run: Run, i: int) -> list[dict]:
 
 def provinces(run: Run) -> dict:
     static = load_static()
+    cover = _day_coverage(run)  # same for every province; per province it cost ~85 ms of strftime
     return {
         "run_id": run.run_id,
-        "provinces": [{**p, "days": _province_days(run, i)} for i, p in enumerate(static.provinces)],
+        "provinces": [{**p, "days": _province_days(run, i, cover)} for i, p in enumerate(static.provinces)],
     }
 
 
