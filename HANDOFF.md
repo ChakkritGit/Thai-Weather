@@ -1372,8 +1372,7 @@ thread (~200 ms on its final paint at 4x CPU throttling).
   OpenResty 1.31.8.1 carries backports of both CVE fixes (NginxProxyManager/docker-nginx-full 38654e07). The
   template sed is gone and the ten listed hosts are `http2 on` again (curl over 127.0.0.1: h2 on all ten, same
   status codes as before). 2.17.1 runs Node 26.13.1 and migrates NPM's database (`user_permission_meta`), so the
-  2.16.0 image is not a drop-in rollback: restore `/root/npm-volumes-20261203.tgz` (both volumes, 0600) and
-  rebuild a716cbc's `deploy/npm`. The candidate on copied volumes matched all 13 hosts and the admin API first.
+  2.16.0 image is not a drop-in rollback; its volume tarball was deleted 2026-12-17, so there is no way back to 2.16. The candidate on copied volumes matched all 13 hosts and the admin API first.
 - The origin lock (`deploy/hardening/cf-origin-lock.sh`) is IPv4 only, while docker-proxy also listens on `[::]:80`
   and `[::]:443`. Harmless without a global IPv6 address; if the VPS ever gets one, add the same rules to ip6tables.
 
@@ -1765,6 +1764,12 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
   gRPC next step measured, read-only, inside thai-weather-api: a worker socket round trip costs 0.5 ms (p90 0.8) for
   an op refused at once; alerts 5 ms, forecast 12 ms, point 20 ms, almost all of it the products' own work. The
   framed binary Unix socket leaves gRPC nothing to win there; not pursued.
+- 2026-12-17 (owner: "ทำได้เลย"): the week-old rollback copies are gone: every `:rollback-20261211*` tag (api a/b/c,
+  web, apps-rust, apps-backup, apps-turn, symos-accounts, dock-metrics, NPM, Portainer), `apps-rust:rollback-20261214`,
+  `/root/portainer-data-20261211.tgz`, `/root/push-subscriptions-20261215.sqlite` and `/root/npm-volumes-20261203.tgz`
+  (so the NPM 2.16 rollback above no longer exists). Kept: `thai-weather-api:rollback-20261215`, because
+  `thai-weather-verify` still runs that image (not recreated on 12-15); untag it after verify's next recreate. Disk
+  46% to 43%, all containers healthy.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).
