@@ -3,9 +3,10 @@ use crate::util::Locked;
 use crate::{checks::millis, util};
 use axum::{
     Router,
+    body::Body,
     body::Bytes,
     extract::{Query, State},
-    http::HeaderMap,
+    http::{HeaderMap, Method},
     response::Response,
     routing::{get, post},
 };
@@ -132,6 +133,14 @@ fn ref_host(v: &Value, host: &str) -> Option<String> {
         Some(h.chars().take(100).collect())
     }
 }
+/// Devices the owner marked in Dock send `dock_skip=1` (cookie on `.chakkritton.com`, path `/_a`) and are not counted.
+fn excluded(h: &HeaderMap) -> bool {
+    h.get_all("cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .any(|c| c.trim() == "dock_skip=1")
+}
 fn header<'a>(h: &'a HeaderMap, key: &str) -> &'a str {
     h.get(key).and_then(|v| v.to_str().ok()).unwrap_or("")
 }
@@ -238,9 +247,26 @@ fn ingest(a: &Analytics, h: &HeaderMap, b: &[u8]) -> rusqlite::Result<()> {
     }
     Ok(())
 }
+/// Dock's "ไม่นับเครื่องนี้" switch (Dock checks the session first): POST sets the cookie for 400 days, DELETE clears it.
+async fn skip(method: Method) -> Response {
+    let cookie = if method == Method::DELETE {
+        "dock_skip=; Domain=chakkritton.com; Path=/_a; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+    } else {
+        "dock_skip=1; Domain=chakkritton.com; Path=/_a; Max-Age=34560000; Secure; HttpOnly; SameSite=Lax"
+    };
+    Response::builder()
+        .status(204)
+        .header("set-cookie", cookie)
+        .header("cache-control", "no-store")
+        .body(Body::empty())
+        .unwrap()
+}
 async fn record(State(a): State<Arc<Analytics>>, h: HeaderMap, b: Bytes) -> Response {
     if a.read_only {
         return util::json(503, json!({"error":"read only"}));
+    }
+    if excluded(&h) {
+        return util::text(204, axum::body::Body::empty());
     }
     let ip = h
         .get("cf-connecting-ip")
@@ -395,6 +421,7 @@ pub fn router() -> Result<Router, Box<dyn std::error::Error>> {
     Ok(Router::new()
         .route("/_a", post(record))
         .route("/_a/", post(record))
+        .route("/skip", post(skip).delete(skip))
         .route("/stats", get(report))
         .route("/stats/", get(report))
         .route("/health", get(|| async { axum::Json(json!({"ok":true})) }))
@@ -423,6 +450,12 @@ mod tests {
     #[test]
     fn helpers() {
         assert_eq!(day(1791999000000), "2026-10-15");
+        let mut h = HeaderMap::new();
+        assert!(!excluded(&h));
+        h.insert("cookie", "a=1; dock_skip=10".parse().unwrap());
+        assert!(!excluded(&h));
+        h.insert("cookie", "a=1; dock_skip=1".parse().unwrap());
+        assert!(excluded(&h));
         assert_eq!(device("Android Tablet"), "tablet");
         assert_eq!(device("iPhone Mobile Safari"), "mobile");
         assert_eq!(browser("Edg/120 Chrome/120"), "Edge");

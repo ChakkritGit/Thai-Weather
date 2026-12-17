@@ -248,6 +248,14 @@ container as the server down: a Dock alert and a push, 2026-12-07):
 - Rain MLP is ON since the 2026-12-03 16Z fit (52 days, 13,992 rain hours). 2026-12-05 fit, last 14 days:
   Brier raw 0.0578, logistic 0.0544, MLP 0.0520 (4.3 % better than logistic; the gate is 2 %). It turns
   itself off again on any daily fit that misses the gate.
+  It did so from the 2026-12-14 fit (12-16: logistic 0.0371, MLP 0.0366, 1.4 %) and stays off until it wins
+  by 2 % again. Check of 2026-12-17 (last 30 days, read-only): hours forecast while the network was on
+  (12-03..12-16, the first dry weeks, rain in 2.7 % of hours) scored Brier 0.0267 against 0.0264 for today's
+  logistic on the same hours and 0.0262 for the rate itself, so it gained nothing there; it over-forecast the
+  10-40 % range (shown 33.5 %, rained 8.1 %). Logistic hours: 0.0467 against 0.0522 for the rate. A day-by-day
+  backtest of the logistic fit window (7, 10, 14, 21, 30 days; 166,823 unseen hours from 11-12) moved Brier
+  by under 1 % (0.0447-0.0451): the 30-day window stays. Scripts that did it read the DB with `mode=ro` inside
+  the verify container (`docker exec -i thai-weather-verify python -`).
 - ~2026-10-23: recheck rain-occurrence frequency bias (was 4.7–5×) after the probability-matched-mean change
   (report section 6) and the chance-of-rain calibration (section 8).
 - 2026-11-13: learned temperature bias rechecked. Hold-out stations ran ~0.8 °C cold because the per-station
@@ -344,6 +352,19 @@ Performance moves ±10 between runs. The map page renders on the server now; onl
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### Dock: "ไม่นับเครื่องนี้" (2026-12-17, Claude)
+- Owner asked for a way to keep their own visits out of สถิติเว็บ. The card "เครื่องนี้" at the foot of `#/web`
+  POSTs (or DELETEs) `/api/analytics/skip` (Dock nginx, Portainer session required, POST/DELETE only), which
+  apps-analytics answers with `dock_skip=1; Domain=chakkritton.com; Path=/_a; Max-Age=34560000; Secure; HttpOnly;
+  SameSite=Lax` (Max-Age=0 to clear). Every site's same-origin beacon to `/_a` then carries it, and `record` drops
+  that event with a 204 before the rate limit; the sites' code is unchanged. The cookie goes with no other request.
+- Dock cannot read the HttpOnly cookie, so it shows the switch from `localStorage['dock.skip']`.
+- Per browser: Home Screen web apps on iOS keep their own cookies, so the Thai Weather icon on the iPhone is still
+  counted (press the button in Safari, not in the Dock Home Screen app). Rows counted before stay counted.
+- Tests: analytics unit test for the cookie parse, `http_contract.py` for `/skip` and a dropped beacon. In the pinned
+  image the whole suite passes except `chat_tools::the_repo_skills_parse`, which needs the repo's skills folder
+  outside the copied `rust-services` tree.
 
 ### Thai Weather: frosted-glass app icon (2026-12-16, Claude)
 
@@ -1767,9 +1788,9 @@ Owner: update Next to 16.4.1 and fix everything the scan found. These are owner-
 - 2026-12-17 (owner: "ทำได้เลย"): the week-old rollback copies are gone: every `:rollback-20261211*` tag (api a/b/c,
   web, apps-rust, apps-backup, apps-turn, symos-accounts, dock-metrics, NPM, Portainer), `apps-rust:rollback-20261214`,
   `/root/portainer-data-20261211.tgz`, `/root/push-subscriptions-20261215.sqlite` and `/root/npm-volumes-20261203.tgz`
-  (so the NPM 2.16 rollback above no longer exists). Kept: `thai-weather-api:rollback-20261215`, because
-  `thai-weather-verify` still runs that image (not recreated on 12-15); untag it after verify's next recreate. Disk
-  46% to 43%, all containers healthy.
+  (so the NPM 2.16 rollback above no longer exists). Same day 06:42 UTC, with the 00Z run archived and no fit
+  running, `verify` was recreated on the current `thai-weather-api:local` (it had run the 12-11 image) and the
+  last tag, `thai-weather-api:rollback-20261215`, removed. Disk 46% to 42%, all containers healthy.
 - 2026-11-06 (75b3a9f, deployed): Dock's `.grid`, `.sec-cats` and `.mini-grid` use `align-items: start`, so a card
   opening a table (memory per container) no longer stretches its neighbour (CPU). Weather site: `.prose` cards fill
   their row; only their children keep the 75ch measure ("ปัญหาที่พบในเขตร้อน" on the method page).

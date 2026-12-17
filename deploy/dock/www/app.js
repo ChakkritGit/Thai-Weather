@@ -1514,6 +1514,31 @@ const vitalText = (tone) => ({ ok: tx('ดี'), warn: tx('ควรปรับ
 const COUNTRY = new Intl.DisplayNames([LANG], { type: 'region' });
 const countryName = (c) => { try { return COUNTRY.of(c) ?? c; } catch { return c; } };
 
+// "ไม่นับเครื่องนี้": apps-analytics sets a cookie on every chakkritton.com site that only their beacon (/_a) carries,
+// so the owner's own visits drop out of the counts. HttpOnly, so this page remembers the switch itself.
+const SKIP_KEY = 'dock.skip';
+function skipCard() {
+  const box = h('div', {});
+  const draw = () => {
+    const skip = (() => { try { return localStorage.getItem(SKIP_KEY) === '1'; } catch { return false; } })();
+    box.replaceChildren(card(tx('เครื่องนี้'), skip ? tx('ไม่ถูกนับในสถิติ') : tx('ถูกนับในสถิติ'),
+      h('div', { class: 'row' },
+        h('div', { class: 'row-main' },
+          h('span', { class: 'row-sub' }, tx('มีผลกับเบราว์เซอร์นี้ในทุกเว็บของ chakkritton.com กดแยกในแต่ละเครื่องและแต่ละเบราว์เซอร์ แอปที่เพิ่มไว้บนหน้าจอโฮมของ iPhone เก็บข้อมูลแยกจาก Safari จึงยังถูกนับ'))),
+        h('div', { class: 'row-actions' }, h('button', { class: 'btn', type: 'button', onclick: async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            await api('/analytics/skip', { method: skip ? 'DELETE' : 'POST' });
+            try { if (skip) localStorage.removeItem(SKIP_KEY); else localStorage.setItem(SKIP_KEY, '1'); } catch { /* ignore */ }
+            toast(skip ? tx('กลับมานับเครื่องนี้แล้ว') : tx('ไม่นับเครื่องนี้แล้ว'));
+          } catch (err) { handleError(err); }
+          draw();
+        } }, skip ? tx('กลับมานับเครื่องนี้') : tx('ไม่นับเครื่องนี้'))))));
+  };
+  draw();
+  return box;
+}
+
 async function webView(token) {
   const seg = h('div', { class: 'segmented', role: 'group', 'aria-label': tx('ช่วงเวลา') },
     WEB_RANGES.map(([d, label]) => h('button', {
@@ -1529,7 +1554,7 @@ async function webView(token) {
     h('div', { class: 'filters' }, seg, sites),
     srHeading(tx('ภาพรวม')), tiles, chartGrid,
     h('h2', { class: 'section-title' }, tx('ความเร็วที่ผู้ใช้จริงเห็น (Web Vitals, p75)')), vitalsBox,
-    h('h2', { class: 'section-title' }, tx('มาจากไหน ดูอะไร')), tables);
+    h('h2', { class: 'section-title' }, tx('มาจากไหน ดูอะไร')), tables, skipCard());
   shell(topBar(tx('สถิติเว็บ'), { onRefresh: () => load() }), body, tabs('#/web'));
   app.querySelector('.shell').classList.add('wide');
   let views = null;

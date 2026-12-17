@@ -426,8 +426,30 @@ class Contracts(unittest.TestCase):
                 ]:
                     post(p, ua, "1.1.1.1", {"t": "v", "p": "/", "n": n, "v": v})
                 post(p, "Googlebot", "3.3.3.3", {"t": "pv", "p": "/"})
+                self.assertEqual(
+                    request(
+                        p,
+                        "/_a",
+                        "POST",
+                        {"t": "pv", "p": "/owner"},
+                        {
+                            "host": "chakkritton.com",
+                            "user-agent": iphone,
+                            "cf-connecting-ip": "5.5.5.5",
+                            "cookie": "x=y; dock_skip=1",
+                        },
+                    )[0],
+                    204,
+                )
                 post(p, iphone, "4.4.4.4", {"t": "pv", "p": "/"}, "evil.invalid")
                 post(p, iphone, "4.4.4.4", {"t": "pv", "p": "http://evil"})
+                st, h, _ = request(p, "/skip", "POST")
+                self.assertEqual(st, 204)
+                self.assertIn("dock_skip=1;", h["set-cookie"])
+                self.assertIn("Path=/_a;", h["set-cookie"])
+                st, h, _ = request(p, "/skip", "DELETE")
+                self.assertEqual(st, 204)
+                self.assertIn("Max-Age=0;", h["set-cookie"])
                 b = value(request(p, "/stats?host=chakkritton.com&days=7"))
                 self.assertEqual(b["totals"], {"views": 3, "visitors": 2})
                 self.assertEqual(
