@@ -424,14 +424,18 @@ async fn openapi() -> Response {
         .into_response()
 }
 
-async fn province(State(state): State<Arc<AppState>>, Path(pid): Path<String>) -> ApiResult {
+async fn province(
+    State(state): State<Arc<AppState>>,
+    Path(pid): Path<String>,
+    headers: HeaderMap,
+) -> ApiResult {
     state
         .engine
-        .call("province", json!({"pid": pid}), None)
+        .call("province", json!({"pid": pid}), etag(&headers))
         .await
 }
 
-async fn alerts(State(state): State<Arc<AppState>>, uri: Uri) -> ApiResult {
+async fn alerts(State(state): State<Arc<AppState>>, uri: Uri, headers: HeaderMap) -> ApiResult {
     let level = integer(&params(&uri)?, "min_severity", 1)?;
     if !(1..=3).contains(&level) {
         return Err(ApiError::invalid(
@@ -441,11 +445,15 @@ async fn alerts(State(state): State<Arc<AppState>>, uri: Uri) -> ApiResult {
     }
     state
         .engine
-        .call("alerts", json!({"min_severity": level}), None)
+        .call("alerts", json!({"min_severity": level}), etag(&headers))
         .await
 }
 
-async fn coordinates(State(state): State<Arc<AppState>>, uri: Uri) -> ApiResult {
+async fn coordinates(
+    State(state): State<Arc<AppState>>,
+    uri: Uri,
+    headers: HeaderMap,
+) -> ApiResult {
     let p = params(&uri)?;
     let args = json!({"lat": coordinate(&p, "lat", 90.0)?, "lon": coordinate(&p, "lon", 180.0)?});
     let op = match uri.path() {
@@ -453,7 +461,7 @@ async fn coordinates(State(state): State<Arc<AppState>>, uri: Uri) -> ApiResult 
         "/api/v1/forecast" => "forecast",
         _ => "nowcast",
     };
-    state.engine.call(op, args, None).await
+    state.engine.call(op, args, etag(&headers)).await
 }
 
 async fn radar_layer(
