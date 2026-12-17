@@ -303,6 +303,13 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   passed, run 1.05 h old, refresher idle, same run after). Note: right after an API restart `health` shows
   `last_success: null`, so check the run age with `meta.run.created`. The provinces-only image was not kept;
   rollback is still `thai-weather-api:rollback-20261217` (before both changes).
+  Then e85593f + fcd04f2 (owner asked): the worker gives `meta`, `point`, `forecast`, `provinces`, `province`, `alerts`,
+  `air_stations`, `nowcast` and `nowcast_frames` a strong ETag over the exact JSON body (`worker.TAGGED`,
+  `with_etag`) and answers a matching If-None-Match, weak or listed, with 304; the Rust handlers for point,
+  forecast, nowcast, province and alerts now forward If-None-Match (only the simple routes did; test_rust_http
+  caught it). Contract tests accept a tag only where the legacy API had none. Rust fmt/clippy/7 tests, backend 366
+  passed; deployed 08:20 UTC (run 1.5 h old, refresher idle, same run). Through Cloudflare all nine answer a
+  repeat with 304 0 B (bodies under 1 KB come back as W/ tags from Cloudflare and still match). Pages 200.
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
