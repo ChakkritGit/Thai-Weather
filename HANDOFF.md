@@ -295,6 +295,14 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   and run 20261217T0600Z 0.6 h old (same run after, no new fetch); `/api/v1/provinces` 11-15 ms end to end inside
   the VPS. Rollback: `thai-weather-api:rollback-20261217`, which `verify` still runs (recreated on it earlier the
   same day); untag it when verify is next recreated.
+  Same day, an endpoint sweep (24 GETs, read-only, VPS host to the container, p50): everything 1-15 ms except
+  `air/forecast` 78 ms (353 KB) and the first `forecast` for a new place 0.26-0.7 s (MET Norway fetch, cached after;
+  left as is). `alerts` 4.7 ms and `meta` 1.9 ms in Python: nothing to fix. 9fd4e6e keeps the encoded PM2.5
+  forecast until the SILAM field or the set of fresh station readings changes and answers If-None-Match: 6-8 ms
+  after the first build, 304 through Cloudflare (origin gzip keeps the strong ETag). Deployed 07:51 UTC (tests 366
+  passed, run 1.05 h old, refresher idle, same run after). Note: right after an API restart `health` shows
+  `last_success: null`, so check the run age with `meta.run.created`. The provinces-only image was not kept;
+  rollback is still `thai-weather-api:rollback-20261217` (before both changes).
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
