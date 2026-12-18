@@ -310,6 +310,13 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   caught it). Contract tests accept a tag only where the legacy API had none. Rust fmt/clippy/7 tests, backend 366
   passed; deployed 08:20 UTC (run 1.5 h old, refresher idle, same run). Through Cloudflare all nine answer a
   repeat with 304 0 B (bodies under 1 KB come back as W/ tags from Cloudflare and still match). Pages 200.
+  2026-12-18 (owner said go): verify recreated on `thai-weather-api:local` (run 20261218T0100Z already archived,
+  no errors after) and `thai-weather-api:rollback-20261217` removed, so no API rollback image is kept: revert in git
+  and rebuild. Same day dock-metrics moved to DB-IP 2026-12 (11593ff; a full-mode candidate on a temp data dir and
+  127.0.0.1 only loaded 366,769 IPv4 + 344,474 IPv6 ranges, 0 unlocated; live swap healthy in 9 s, 7-day history
+  intact, no security event for the candidate since it was neither compose nor privileged; rollback tag removed
+  after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` and two SymOS accounts-DB
+  dumps (`symos-accounts-db-20261201.sql`, `-20261203.sql`, 0600), which are the owner's call.
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
