@@ -317,6 +317,12 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   intact, no security event for the candidate since it was neither compose nor privileged; rollback tag removed
   after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` and two SymOS accounts-DB
   dumps (`symos-accounts-db-20261201.sql`, `-20261203.sql`, 0600), which are the owner's call.
+- **Patches waiting for the 14-day rule (checked 2026-12-18, nightly Trivy + host):** host has nothing pending (no
+  reboot). Portainer 2.45.6 LTS (2026-12-17: its own access fixes plus Go 1.26.12, x/net 0.64.0, swag 0.27.1; still
+  bundles docker/cli, buildkit and go-archive) eligible 2026-12-31. Image rebuilds for Alpine busybox r22/r33
+  (CVE-2026-38754, shell word-splitting DoS; 10 images, published 12-18) eligible 2027-01-01; krb5 1.22.4 (KDC only),
+  sqlite r1 (`.recover` in the CLI only) and Debian shadow 4.17.5 (LPE needs AccountsService) from 12-17, eligible
+  12-31. None is reachable in how these images run, so no waiver was asked.
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
