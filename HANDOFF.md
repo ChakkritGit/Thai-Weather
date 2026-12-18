@@ -321,7 +321,19 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   reboot). Portainer 2.45.6 LTS went in the same day (21c45f8, owner waived the wait): data saved to
   `/root/portainer-20261218/portainer-data.tgz` (0600 dir), DB migrated, status 2.45.6, Dock's `/api` answers 401
   without login; rescan: Portainer 12 -> 4 fixable HIGH (docker/cli, buildkit, go-archive still bundled). Rollback
-  `portainer/portainer-ce:rollback-20261218`; timer `cleanup-portainer-20261225` removes it and the tarball on 12-25. Image rebuilds for Alpine busybox r22/r33
+  `portainer/portainer-ce:rollback-20261218`; timer `cleanup-portainer-20261225` removes it and the tarball on 12-25.
+  Then the owner waived the wait for the rest too (e5b4ef0, f0acc77): `ALPINE_UPDATES`/`DEBIAN_UPDATES` 2026-12-18
+  everywhere; backup pins BusyBox 1.37.0-r24 and postgresql-common 1.2-r2 (Alpine 3.22 keeps only the newest
+  revision, so the r22/r1 pins failed). New images: BusyBox r24 (3.22) / r35 (3.24), krb5 1.22.4, SQLite 3.54.1-r1,
+  shadow 4.17.5. Built by a unit holding the autodeploy lock (12 images tagged `:rollback-20261218` first), then:
+  five Next apps + weather web by rollout.sh, backup, TURN, Dock + symos-updates (`nginx -t` on both configs with
+  the new image first), apps-db-backup + a symos-accounts-db dump, db + symos-accounts-db (healthy in 15 s),
+  apps-rest restarted; NPM after a candidate on copied volumes matched all 13 hosts (status, HTTP version, the http
+  redirect) and the admin API, swap 9 s offline; api with the refresher idle and run 3.6 h old (provinces and
+  alerts ETags identical after; meta differs only by `status.last_success`), verify on the same image. Rescan: every
+  image 0 fixable CRITICAL/HIGH except Portainer's 4 (vendor). Two "คอนเทนเนอร์ใหม่" warnings at 11:39/11:41 on
+  Dock's security page are the build check's throwaway `docker run --rm` containers (no chat alert). Timer
+  `cleanup-patch-20261225` removes the 12 rollback tags and `/root/patch-20261218` (logs, dump) on 12-25. Image rebuilds for Alpine busybox r22/r33
   (CVE-2026-38754, shell word-splitting DoS; 10 images, published 12-18) eligible 2027-01-01; krb5 1.22.4 (KDC only),
   sqlite r1 (`.recover` in the CLI only) and Debian shadow 4.17.5 (LPE needs AccountsService) from 12-17, eligible
   12-31. None is reachable in how these images run, so no waiver was asked.
