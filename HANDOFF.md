@@ -318,8 +318,10 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` and two SymOS accounts-DB
   dumps (`symos-accounts-db-20261201.sql`, `-20261203.sql`, 0600), which are the owner's call.
 - **Patches waiting for the 14-day rule (checked 2026-12-18, nightly Trivy + host):** host has nothing pending (no
-  reboot). Portainer 2.45.6 LTS (2026-12-17: its own access fixes plus Go 1.26.12, x/net 0.64.0, swag 0.27.1; still
-  bundles docker/cli, buildkit and go-archive) eligible 2026-12-31. Image rebuilds for Alpine busybox r22/r33
+  reboot). Portainer 2.45.6 LTS went in the same day (21c45f8, owner waived the wait): data saved to
+  `/root/portainer-20261218/portainer-data.tgz` (0600 dir), DB migrated, status 2.45.6, Dock's `/api` answers 401
+  without login; rescan: Portainer 12 -> 4 fixable HIGH (docker/cli, buildkit, go-archive still bundled). Rollback
+  `portainer/portainer-ce:rollback-20261218`; timer `cleanup-portainer-20261225` removes it and the tarball on 12-25. Image rebuilds for Alpine busybox r22/r33
   (CVE-2026-38754, shell word-splitting DoS; 10 images, published 12-18) eligible 2027-01-01; krb5 1.22.4 (KDC only),
   sqlite r1 (`.recover` in the CLI only) and Debian shadow 4.17.5 (LPE needs AccountsService) from 12-17, eligible
   12-31. None is reachable in how these images run, so no waiver was asked.
