@@ -51,9 +51,19 @@ const nextConfig = {
       { source: '/:path*', headers: BASE_HEADERS },
       // the font files never change under a name; a new cut gets a new file name
       { source: '/fonts/plex/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      // the forecast's condition icons, for other apps using the public API (/developers): any site may load them, and
+      // they are cached a day (a redraw keeps the names)
+      {
+        source: '/weather-icons/:path*',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      },
       {
         source:
-          '/((?!_next/static|_next/image|app-icons|apple-touch-icon|favicon|splash|icons|og|maplibre|fonts|manifest\\.webmanifest).*)',
+          '/((?!_next/static|_next/image|app-icons|apple-touch-icon|favicon|splash|icons|weather-icons|og|maplibre|fonts|manifest\\.webmanifest).*)',
         headers: PAGE_HEADERS,
       },
     ];

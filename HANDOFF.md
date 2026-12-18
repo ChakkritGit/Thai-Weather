@@ -408,6 +408,16 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Thai Weather: weather icons for API users (2026-12-19, Claude)
+
+The owner asked to ship the hourly/daily condition icons with the public API. `frontend/scripts/weather-icons/build.mjs`
+renders `ConditionIcon` (via vite ssrLoadModule) into `public/weather-icons/{light,dark}/{code}[-night].svg` with the
+`.cond-*` colours written in as attributes, plus PNGs at 64/128/256 (`PLAYWRIGHT=<node_modules/playwright>`); rerun
+and commit after changing the icons. `-night` exists for every code (only sun ones differ). next.config gives
+`/weather-icons/*` CORS `*`, CORP cross-origin, a day's cache, and no page headers. /developers has a "Weather icons"
+section (URL pattern, table, same non-commercial + attribution terms as the API, the owner's default). The API's
+JSON is unchanged: clients build the URL from `condition.code` + `condition.night`.
+
 ### Dock: "ไม่นับเครื่องนี้" (2026-12-17, Claude)
 - Owner asked for a way to keep their own visits out of สถิติเว็บ. The card "เครื่องนี้" at the foot of `#/web`
   POSTs (or DELETEs) `/api/analytics/skip` (Dock nginx, Portainer session required, POST/DELETE only), which

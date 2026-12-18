@@ -1653,6 +1653,12 @@ h1.home-title {
   border-radius: var(--radius-xs);
 }
 
+/* /developers: the weather icons, day and night of each code */
+.dev-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.dev-icons figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.dev-icons figure > span { display: flex; gap: 6px; }
+.dev-icons figcaption code { font-size: 0.75rem; }
+
 .two-col {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));

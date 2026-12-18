@@ -6,6 +6,9 @@ import { GlassTabs } from '../components/GlassControls';
 
 const ORIGIN = 'https://thai-weather.chakkritton.com';
 const BASE = `${ORIGIN}/api/v1`;
+const ICONS = `${ORIGIN}/weather-icons`;
+/** condition.code values, in the order the icon table shows them (public/weather-icons, scripts/weather-icons). */
+const CODES = ['clear', 'mostly_clear', 'partly_cloudy', 'mostly_cloudy', 'cloudy', 'fog', 'drizzle', 'rain', 'heavy_rain', 'thunderstorm'];
 const PER_MIN = 60;
 const PER_DAY = 5000;
 
@@ -264,6 +267,44 @@ X-RateLimit-Remaining: 0
           ))}
         </section>
 
+        <section className="card card-pad prose" style={{ display: 'grid', gap: 12 }}>
+          <h2>{th ? 'ไอคอนสภาพอากาศ' : 'Weather icons'}</h2>
+          <p>
+            {th
+              ? 'ไอคอนชุดเดียวกับที่เว็บนี้ใช้ในพยากรณ์รายชั่วโมงและรายวัน ใช้คู่กับ '
+              : 'The same icons this site shows in its hourly and daily forecasts, to go with '}
+            <code>condition.code</code>
+            {th ? ' และ ' : ' and '}
+            <code>condition.night</code>
+            {th
+              ? ' ของ /forecast มีแบบพื้นสว่างและพื้นมืด เป็น SVG และ PNG ขนาด 64, 128, 256 px โหลดจากเว็บอื่นได้ (เปิด CORS) และไม่นับโควตา API'
+              : ' from /forecast. Light and dark sets, as SVG and as PNG at 64, 128 and 256 px; any site may load them (CORS enabled), and they do not count against the API quota.'}
+          </p>
+          <pre tabIndex={0}>{`${ICONS}/{light|dark}/{code}{-night}.svg
+${ICONS}/{light|dark}/{64|128|256}/{code}{-night}.png
+
+${th ? '// ตัวอย่าง: condition = { code: "partly_cloudy", night: true }' : '// e.g. condition = { code: "partly_cloudy", night: true }'}
+${ICONS}/light/partly_cloudy-night.svg`}</pre>
+          <div className="dev-icons">
+            {CODES.map((code) => (
+              <figure key={code}>
+                <span>
+                  <img src={`/weather-icons/light/${code}.svg`} alt="" width={40} height={40} />
+                  <img src={`/weather-icons/light/${code}-night.svg`} alt="" width={40} height={40} />
+                </span>
+                <figcaption>
+                  <code>{code}</code>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <p className="muted">
+            {th
+              ? 'ไอคอนกลางวันคู่กลางคืน กลางคืนต่างจากกลางวันเฉพาะแบบที่มีดวงอาทิตย์ (ใช้ -night ได้กับทุกรหัส) · ใช้ได้ตามเงื่อนไขด้านล่าง ให้เครดิต Thai Weather HD'
+              : 'Day and night of each; only those with a sun differ at night (-night works for every code). Under the terms below, with credit to Thai Weather HD.'}
+          </p>
+        </section>
+
         <section className="two-col">
           <div className="card card-pad prose">
             <h2>{th ? 'รูปแบบข้อมูล' : 'Data notes'}</h2>
@@ -282,8 +323,8 @@ X-RateLimit-Remaining: 0
             <ul>
               <li>
                 {th
-                  ? 'ใช้ได้ฟรีเพื่อการศึกษา งานส่วนตัว และงานที่ไม่แสวงหากำไร ข้อมูลต้นทางมาจาก Open-Meteo แผนฟรีที่ไม่อนุญาตการใช้เชิงพาณิชย์'
-                  : 'Free for education, personal and non-commercial projects: the upstream data comes from Open-Meteo’s free, non-commercial tier.'}
+                  ? 'ใช้ได้ฟรีเพื่อการศึกษา งานส่วนตัว และงานที่ไม่แสวงหากำไร ข้อมูลต้นทางมาจาก Open-Meteo แผนฟรีที่ไม่อนุญาตการใช้เชิงพาณิชย์ ไอคอนสภาพอากาศใช้ได้ตามเงื่อนไขเดียวกัน'
+                  : 'Free for education, personal and non-commercial projects: the upstream data comes from Open-Meteo’s free, non-commercial tier. The weather icons come under the same terms.'}
               </li>
               <li>
                 {th ? 'ต้องให้เครดิต: ' : 'Attribution required: '}
