@@ -1172,6 +1172,10 @@ Owner: the ASCII and circuit hero patterns showed too little of the picture ("à¸
   40 blank (no blue haze on the ground) and draws semi-bold glyphs, marks are lifted on the dark ground and deepened on
   paper (`markTone`), and the circuit has 6 px cells (5 on phones) with density ink^0.7. Tuned in a scratch lab page
   (the repo's pattern code bundled with esbuild, the hero pictures rendered with Playwright), not a Next rebuild per try.
+- Portfolio 874ed8b (2026-12-18, owner's ask): the light theme drew the picture's darkness as ink, so a night sky came
+  out solid while the dark theme left it black. The ink is now the brightness on both themes: on paper the same marks
+  are a negative, coloured by the inverted tone (untinted colours keep their hue at that tone). Dark theme pixels are
+  unchanged (lab check: identical data URLs); all four patterns leave the dark parts as paper.
 - Portfolio 2011839: a pattern worker that fails to start used to leave the art blank for good (Lighthouse caught its
   script 404ing mid-rollout: new HTML, old container). Those canvases now show their fallback; later ones draw here.
 - CalorieFlow 904f14c: Anuphan from `next/font/google` (variable; Thai 35 KB + Latin 19 KB preloaded) instead of six
