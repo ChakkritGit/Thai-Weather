@@ -30,7 +30,7 @@ ARG FONTS_CONF="<?xml version='1.0'?><fontconfig><dir>/usr/share/fonts</dir><cac
 # musl do not wait for the next base image (owner, 2026-10-25, after the first image scan). Bump
 # ALPINE_UPDATES when a scan reports a new Alpine fix: the cached upgrade layer otherwise keeps the old
 # packages (2026-11-18: all five Next images still had zlib 1.3.2-r1 after 1.4-r0 shipped).
-ARG ALPINE_UPDATES=2026-12-01
+ARG ALPINE_UPDATES=2026-12-18
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache \
  && mkdir -p /etc/fonts && printf '%s\n' "$FONTS_CONF" > /etc/fonts/fonts.conf
 WORKDIR /app
@@ -49,7 +49,7 @@ CMD ["bun", "server.js"]
 FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS node
 # sharp's libvips loads fontconfig, which logs "Cannot load default config file" at every start without one
 ARG FONTS_CONF="<?xml version='1.0'?><fontconfig><dir>/usr/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>"
-ARG ALPINE_UPDATES=2026-12-01
+ARG ALPINE_UPDATES=2026-12-18
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache \
  && mkdir -p /etc/fonts && printf '%s\n' "$FONTS_CONF" > /etc/fonts/fonts.conf
 WORKDIR /app

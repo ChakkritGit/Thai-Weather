@@ -14,8 +14,8 @@ RUN apk add --no-cache \
     alpine-keys=2.5-r0 \
     alpine-release=3.22.5-r0 \
     apk-tools=2.14.10-r0 \
-    busybox=1.37.0-r21 \
-    busybox-binsh=1.37.0-r21 \
+    busybox=1.37.0-r22 \
+    busybox-binsh=1.37.0-r22 \
     ca-certificates-bundle=20260611-r0 \
     libapk2=2.14.10-r0 \
     libcrypto3=3.5.10-r0 \
@@ -30,7 +30,7 @@ RUN apk add --no-cache \
     postgresql-common=1.2-r1 \
     postgresql17-client=17.12-r0 \
     readline=8.2.13-r1 \
-    ssl_client=1.37.0-r21 \
+    ssl_client=1.37.0-r22 \
     tar=1.35-r3 \
     unzip=6.0-r15 \
     zip=3.0-r13 \
