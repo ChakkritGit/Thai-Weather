@@ -408,6 +408,23 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Next 16.5.2 in all six apps; portfolio stop/resume glitter (2026-12-19, Claude)
+
+- Owner: "ตรวจอัปเดท patch", then "ลงข้อ 1 เลย" (waived the 14-day wait for Next only). Next 16.5.2 (2026-12-15)
+  fixes 8 advisories, 5 high (image optimizer DoS x2, HEAD on streaming route handlers, distDir, Server Action
+  redirects); 16.0.0-16.5.1 affected. `next` + `eslint-config-next` 16.5.2 in the weather web (1421a89), portfolio
+  (86d575b), Spent-Cost (15a1018), Whiteboard (8220178), Drive Music (e70ef77), CalorieFlow (b501766). npm also
+  moved fastq 1.20.3 -> 1.20.5 (12-14, under 14 days, through @next/eslint-plugin-next): put back to 1.20.3 in the
+  lockfiles, so each lock moves only the Next packages. typecheck/lint/tests/builds passed; every container reports
+  16.5.2 and every site answers 200. 16.5.3 (12-17) is bug fixes only: not taken.
+- Still waiting (owner's call, not waived): nginx 1.30.9 for `nginx-slim` (Dock, symos-updates; 6 MEDIUM, base
+  image pushed 12-12, eligible 12-26); stray semver 6.3.1 in the five Next app images (MEDIUM, nothing loads it,
+  6.3.2 eligible). Host curl 8.5.0-2ubuntu10.17 goes in with unattended-upgrades. Portainer 2.45.6 and NPM 2.17.1
+  are the newest (NPM still OpenResty 1.31.8.1, HTTP/2 stays off).
+- Portfolio 064e010 (owner's ask): when a track stops and the studio accent comes back, the wavy ring + glitter
+  spread from the header logo; when one plays again, from its cover in the chip (new tracks also start at the cover).
+  Checked live with stand-in Spotify answers: rings at the logo's and the cover's centres.
+
 ### Thai Weather: weather icons for API users (2026-12-19, Claude)
 
 The owner asked to ship the hourly/daily condition icons with the public API. `frontend/scripts/weather-icons/build.mjs`
