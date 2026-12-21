@@ -6,7 +6,8 @@ import type { CanvasSource, GeoJSONSource, ImageSource, Map as MLMap } from 'map
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { api, type AirForecast, type AirStation, type GridData, type GridDesc, type LayerMeta, type RadarFrame, type RunMeta } from '../lib/api';
 import { buildRadarLut, decode, hexToRgb } from '../lib/color';
-import { gridBounds, gridLines, imageCoordinates, rasterFor, renderGrid, sampleGrid, type Bounds, type Raster } from '../lib/render';
+import { gridBounds, gridLines, imageCoordinates, rasterFor, sampleGrid, type Bounds, type Raster } from '../lib/render';
+import { paintInto, paintUrl, retire } from '../lib/gridPaint';
 import { fmtNum } from '../lib/format';
 import { useT } from '../i18n';
 import { MAP_READY_EVENT } from '@/components/Splash';
@@ -142,7 +143,8 @@ export function WeatherMap(props: Props) {
   const mapRef = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
   const rasterRef = useRef<Raster | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // the object URL each image layer shows now (lib/gridPaint.ts), revoked when the next one replaces it
+  const layerUrls = useRef<Partial<Record<'weather' | 'pm25' | 'hillshade', string>>>({});
   const radarCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const currentRef = useRef<{ data: GridData; grid: GridDesc; layer: LayerMeta } | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -158,6 +160,17 @@ export function WeatherMap(props: Props) {
   pmRef.current = props.pm;
 
   const fineBounds = gridBounds(run.fine_grid);
+
+  /** An image layer's new picture; the one it replaces is revoked a little later (lib/gridPaint.ts). */
+  const showLayer = (map: MLMap, id: 'weather' | 'pm25' | 'hillshade', url: string) => {
+    (map.getSource(id) as ImageSource).updateImage({ url, coordinates: imageCoordinates(fineBounds) });
+    retire(layerUrls.current[id]);
+    layerUrls.current[id] = url;
+  };
+  useEffect(() => {
+    const urls = layerUrls.current;
+    return () => Object.values(urls).forEach(retire);
+  }, []);
 
   // ---------------------------------------------------------------- init
   useEffect(() => {
@@ -200,10 +213,6 @@ export function WeatherMap(props: Props) {
     mapRef.current = map;
     const raster = rasterFor(fineBounds, run.fine_grid.nx * 2);
     rasterRef.current = raster;
-    const canvas = document.createElement('canvas');
-    canvas.width = raster.width;
-    canvas.height = raster.height;
-    canvasRef.current = canvas;
     const radarCanvas = document.createElement('canvas');
     radarCanvas.width = raster.width;
     radarCanvas.height = raster.height;
@@ -381,11 +390,11 @@ export function WeatherMap(props: Props) {
       const [r, g, b, a] = parseColor(token('--color-map-hillshade'));
       const hLut = new Uint8ClampedArray(256 * 4);
       for (let i = 0; i < 256; i++) hLut.set([r, g, b, Math.round((i / 255) * a * 255)], i * 4);
-      const c = document.createElement('canvas');
-      c.width = rasterRef.current.width;
-      c.height = rasterRef.current.height;
-      renderGrid(c.getContext('2d')!, rasterRef.current, hillshade.codes, run.fine_grid, hLut, { edgeFadeDeg: 0.8, edgeBounds: fineBounds });
-      (map.getSource('hillshade') as ImageSource).updateImage({ url: c.toDataURL(), coordinates: imageCoordinates(fineBounds) });
+      const opts = { edgeFadeDeg: 0.8, edgeBounds: fineBounds };
+      return paintUrl({ raster: rasterRef.current, codes: hillshade.codes, grid: run.fine_grid, lut: hLut, opts });
+    }).then((url) => {
+      if (url && cancelled) URL.revokeObjectURL(url);
+      else if (url) showLayer(map, 'hillshade', url);
     }).catch(() => undefined); // already retried in loadStatic: the map goes on without relief
     return () => {
       cancelled = true;
@@ -526,19 +535,25 @@ export function WeatherMap(props: Props) {
     const grid = res === 'fine' ? run.fine_grid : run.coarse_grid;
     onLoading?.(true);
     Promise.all([api.layer(run.run_id, layer.id, index, res, layer.daily), loadStatic()])
-      .then(([data, statics]) => {
+      .then(async ([data, statics]) => {
         if (cancelled) return;
-        const canvas = canvasRef.current!;
-        renderGrid(canvas.getContext('2d')!, rasterRef.current!, data.codes, grid, lut, {
-          mask: statics.thai.codes,
-          maskGrid: run.fine_grid,
-          // land-surface quantities are only meaningful inside Thailand;
-          // rain, cloud and wind keep their context over the sea
-          outsideAlpha: LAND_ONLY.has(layer.id) ? 0 : 0.6,
-          edgeFadeDeg: LAND_ONLY.has(layer.id) ? 0 : 0.8,
-          edgeBounds: fineBounds,
+        const url = await paintUrl({
+          raster: rasterRef.current!,
+          codes: data.codes,
+          grid,
+          lut,
+          opts: {
+            mask: statics.thai.codes,
+            maskGrid: run.fine_grid,
+            // land-surface quantities are only meaningful inside Thailand;
+            // rain, cloud and wind keep their context over the sea
+            outsideAlpha: LAND_ONLY.has(layer.id) ? 0 : 0.6,
+            edgeFadeDeg: LAND_ONLY.has(layer.id) ? 0 : 0.8,
+            edgeBounds: fineBounds,
+          },
         });
-        (map.getSource('weather') as ImageSource).updateImage({ url: canvas.toDataURL(), coordinates: imageCoordinates(fineBounds) });
+        if (cancelled) return URL.revokeObjectURL(url);
+        showLayer(map, 'weather', url);
         map.setPaintProperty('weather', 'raster-resampling', res === 'coarse' ? 'nearest' : 'linear');
         currentRef.current = { data, grid, layer };
       })
@@ -568,16 +583,20 @@ export function WeatherMap(props: Props) {
       map.setLayoutProperty('radar', 'visibility', 'none');
       return;
     }
-    const c = radarCanvasRef.current!;
-    const ctx = c.getContext('2d')!;
-    ctx.clearRect(0, 0, c.width, c.height);
     radarLut ??= buildRadarLut();
-    renderGrid(ctx, rasterRef.current, frame.codes, g, radarLut, { edgeFadeDeg: 0.4, edgeBounds: fineBounds });
-    // a paused canvas source only re-uploads its texture while playing: play for one rendered frame
-    const src = map.getSource('radar') as CanvasSource;
-    src.play();
-    map.once('render', () => src.pause());
-    map.setLayoutProperty('radar', 'visibility', 'visible');
+    let cancelled = false;
+    const paint = { raster: rasterRef.current, codes: frame.codes, grid: g, lut: radarLut, opts: { edgeFadeDeg: 0.4, edgeBounds: fineBounds } };
+    void paintInto(radarCanvasRef.current!, paint, () => !cancelled).then((drew) => {
+      if (!drew) return;
+      // a paused canvas source only re-uploads its texture while playing: play for one rendered frame
+      const src = map.getSource('radar') as CanvasSource;
+      src.play();
+      map.once('render', () => src.pause());
+      map.setLayoutProperty('radar', 'visibility', 'visible');
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.radar, run.run_id]);
 
@@ -598,17 +617,18 @@ export function WeatherMap(props: Props) {
     // onto the 2.2 km grid and through the same renderer as the weather: smooth, and only over Thailand
     loadStatic().then((statics) => {
       if (cancelled || !rasterRef.current) return;
-      const raster = rasterRef.current;
-      const c = document.createElement('canvas');
-      c.width = raster.width;
-      c.height = raster.height;
       pmLutCache ??= pmLut();
-      renderGrid(c.getContext('2d')!, raster, resample(pm.field, pm.frame, run.fine_grid), run.fine_grid, pmLutCache, {
-        mask: statics.thai.codes,
-        maskGrid: run.fine_grid,
-        outsideAlpha: 0,
+      return paintUrl({
+        raster: rasterRef.current,
+        codes: resample(pm.field, pm.frame, run.fine_grid),
+        grid: run.fine_grid,
+        lut: pmLutCache,
+        opts: { mask: statics.thai.codes, maskGrid: run.fine_grid, outsideAlpha: 0 },
       });
-      (map.getSource('pm25') as ImageSource).updateImage({ url: c.toDataURL(), coordinates: imageCoordinates(fineBounds) });
+    }).then((url) => {
+      if (!url) return;
+      if (cancelled) return URL.revokeObjectURL(url);
+      showLayer(map, 'pm25', url);
       map.setLayoutProperty('pm25', 'visibility', 'visible');
       map.setPaintProperty('weather', 'raster-opacity', 0);
     }).catch(() => undefined); // the next PM2.5 refresh tries again

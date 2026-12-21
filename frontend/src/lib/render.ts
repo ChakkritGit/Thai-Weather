@@ -142,7 +142,7 @@ function edgeFade(values: Float64Array, lo: number, hi: number, width: number): 
 }
 
 export function renderGrid(
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   raster: Raster,
   codes: Uint8Array,
   grid: GridDesc,
