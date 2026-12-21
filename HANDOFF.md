@@ -408,6 +408,25 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Heavy page work moved off the main thread (2026-12-21, Claude)
+
+Owner asked which work in the five apps could run in the background so the UI stops stuttering and uses less memory,
+then "แก้ทั้งหมด". Portfolio (only the Doomsday smoke is heavy, removed 12-24) and Whiteboard (uploads already use
+createImageBitmap + OffscreenCanvas) needed nothing. Next 16.5.2 Turbopack builds `new Worker(new URL('./x.ts',
+import.meta.url), { type: 'module' })` into a `turbopack-worker-*.js` loader (a classic worker that imports the
+chunks); every worker below falls back to the page where it cannot start or dies.
+
+- Weather map 32b8f6a: `lib/grid.worker.ts` + `lib/gridPaint.ts` paint the hillshade, weather, PM2.5 and radar grids
+  in an OffscreenCanvas; layers get blob URLs (retired 10 s later) instead of `toDataURL`, the radar gets an
+  ImageBitmap. A CPU profile over 8 s of play had ~1.4 s of `renderGrid` + `toDataURL` on the main thread before and
+  none after; screenshots against live differed by 0.00-0.02% (the clock). Deployed.
+- Drive Music fcf9562: track analysis in `lib/analysis.worker.ts` (decode stays on the page: no audio context in
+  workers); loudness decodes at 22.05 kHz in a one-frame OfflineAudioContext with a rate-scaled stride (was the
+  device rate in a real AudioContext, under half the memory now); the sync clock ticks only while another device's
+  playback is shown (it re-rendered every player consumer twice a second).
+- CalorieFlow 62545e7: Safari's zxing barcode reading in `lib/barcode.worker.ts` (checked in WebKit and Chromium with
+  a drawn EAN-13); food photo, avatar and share card encode via `toBlob` (`lib/canvas-data-url.ts`) not `toDataURL`.
+
 ### Next 16.5.2 in all six apps; portfolio stop/resume glitter (2026-12-19, Claude)
 
 - Owner: "ตรวจอัปเดท patch", then "ลงข้อ 1 เลย" (waived the 14-day wait for Next only). Next 16.5.2 (2026-12-15)
