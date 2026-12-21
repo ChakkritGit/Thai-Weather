@@ -411,7 +411,7 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 ### Heavy page work moved off the main thread (2026-12-21, Claude)
 
 Owner asked which work in the five apps could run in the background so the UI stops stuttering and uses less memory,
-then "แก้ทั้งหมด". Portfolio (only the Doomsday smoke is heavy, removed 12-24) and Whiteboard (uploads already use
+then "แก้ทั้งหมด". Portfolio (only the Doomsday smoke is heavy, removed 12-23) and Whiteboard (uploads already use
 createImageBitmap + OffscreenCanvas) needed nothing. Next 16.5.2 Turbopack builds `new Worker(new URL('./x.ts',
 import.meta.url), { type: 'module' })` into a `turbopack-worker-*.js` loader (a classic worker that imports the
 chunks); every worker below falls back to the page where it cannot start or dies.
