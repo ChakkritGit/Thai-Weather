@@ -340,9 +340,6 @@ container as the server down: a Dock alert and a push, 2026-12-07):
 - Whiteboard has no skeleton (the board opens fast; fine as is).
 - Portfolio redirects `/` → `/en` for English browsers (~0.8 s on Lighthouse, which browses in en-US).
 - `restore.sh` has been exercised with `--check` and partial restores, never end-to-end on a fresh server.
-- After 2026-12-10, once Dock's charts and the security page look right: delete `/root/dock-metrics-bak-20261207`
-  (history and security state saved at the 375e388 swap) and the image `dock-metrics:rollback-20261207`.
-  Scheduled on the VPS by `cleanup-backups-202612.timer` (2026-12-08, §9 security fixes): check it ran.
 
 ### Watch after deploys of 2026-10-17 → 18
 - **Rust API (2026-10-18):** the first ordinary forecast after cutover completed successfully at
@@ -408,6 +405,40 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Audit of every site (2026-12-22, Claude)
+
+Owner: check every site for faults, drift from the plan, speed and security. Read-only pass first: 85 + 30 + 12 sitemap
+pages and their links, 20 pages in WebKit (iPhone) and Chromium, live data ages, headers, exposed files, secrets and
+source maps in the public JS, direct access to the origin, database rights and row security, server actions, npm audit,
+last night's Trivy scan, container logs, real visitors' Web Vitals.
+
+- **Fixed: the origin lock left out one Cloudflare range.** `while read` dropped the last line of Cloudflare's list (it
+  ends without a newline), so 131.0.72.0/22 was refused: visitors Cloudflare sent through it reached no site. 15 of 15
+  now (baaceac). The weekly refresh never ran either: `RemainAfterExit=yes` kept the unit active, so its timer had
+  nothing to start (3c66f72; next run is listed by `systemctl list-timers cf-origin-lock.timer`).
+- **Fixed**: www.chakkritton.com served a copy of every page, now a 308 to the bare domain (WebProfile c704987).
+  Drive Music's privacy and terms linked to a private GitHub repository (404) and called the app open source; they name
+  the portfolio's contact form (0287d98). CalorieFlow's sign-in was 12 px too wide on a 390 px phone in English, and
+  `.rise` starts at opacity 0.01, as Chromium recorded no first contentful paint from 0 (36331f3). Thai Weather's splash
+  icon is a 6 KB WebP, was a 39 KB PNG, and `/app-icons` (always `?v=`) is cached for a year (f4bfcd0).
+- **Open: the Let's Encrypt certificates of nginx. and portainer. cannot renew** and end **2027-01-11**. Cloudflare
+  Access (2026-11-13) answers the HTTP-01 challenge with its sign-in page; NPM logs "Some challenges have failed" every
+  hour. After that date Full (strict) refuses both hosts. Fix: point proxy hosts 2 and 3 at certificate 5 (the origin
+  CA certificate the other eight hosts use, valid to 2041), then delete certificates 2 and 3.
+- **Open, small**: ten Rust containers run since 12-14 on an `apps-rust:local` image that later builds replaced. Their
+  code is current (only analytics and dock-metrics changed since), but Trivy cannot scan an image that is gone;
+  recreate them at the next Rust change. Database `cf_chattest` (3 users, 29 messages, last 2026-11-06, no
+  connections) and the `*.before-db-move` env files are left over from tests and the Supabase move. No DMARC record,
+  DNSSEC or CAA. Cloudflare's minimum TLS is 1.3, so API clients limited to 1.2 cannot connect.
+- **Real visitors, p75, last 14 days**: portfolio LCP 0.66 s, Thai Weather 0.67 s, all good. Over the limit: CalorieFlow
+  INP 320 ms (17 samples; over 28 days, 19 of 56 phone visits had a tap of 240-456 ms, desktop none; the beacon sends no
+  target, so which tap is unknown) and Whiteboard TTFB 950 ms (visitors abroad; Thailand 526 ms), as HTML is not
+  cached at the edge.
+- **Sound**: no broken link in any sitemap, no console error, no sideways scroll elsewhere, accessibility 100
+  everywhere; forecast, radar and air data current; backups ran; direct access to the origin refused; no secret or source
+  map in public JS; private endpoints answer 401; every table the web roles reach has row security; npm audit has
+  semver (waived) and mysql2 through the prisma CLI (not in the image).
+
 ### nginx 1.30.9 for Dock and symos-updates (2026-12-22, Claude)
 
 - Owner: "อัปเดทเลย" (waived the 14-day wait, image pushed 12-12). 8c6576c. Of its six CVEs one matches Dock's config:
@@ -450,7 +481,7 @@ chunks); every worker below falls back to the page where it cannot start or dies
   16.5.2 and every site answers 200. 16.5.3 (12-17) is bug fixes only: not taken.
 - Still waiting (owner's call, not waived; nginx 1.30.9 went in 12-22): stray semver 6.3.1 in the five Next app images (MEDIUM, nothing loads it,
   6.3.2 eligible). Host curl 8.5.0-2ubuntu10.17 goes in with unattended-upgrades. Portainer 2.45.6 and NPM 2.17.1
-  are the newest (NPM still OpenResty 1.31.8.1, HTTP/2 stays off).
+  are the newest (NPM still OpenResty 1.31.8.1, whose build carries the HTTP/2 fixes: HTTP/2 is on since 12-03).
 - Portfolio 064e010 (owner's ask): when a track stops and the studio accent comes back, the wavy ring + glitter
   spread from the header logo; when one plays again, from its cover in the chip (new tracks also start at the cover).
   Checked live with stand-in Spotify answers: rings at the logo's and the cover's centres.
