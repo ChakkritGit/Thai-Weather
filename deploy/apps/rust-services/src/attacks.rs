@@ -289,7 +289,7 @@ fn rotated(dir: &Path, name: &str) -> Vec<std::path::PathBuf> {
             Some((n, e.path()))
         })
         .collect();
-    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.sort_by_key(|a| std::cmp::Reverse(a.0));
     found.into_iter().map(|(_, p)| p).collect()
 }
 

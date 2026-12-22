@@ -1958,7 +1958,7 @@ impl Security {
             }
         }
         let mut top: Vec<_> = top.into_iter().collect();
-        top.sort_by(|a, b| b.1.cmp(&a.1));
+        top.sort_by_key(|a| std::cmp::Reverse(a.1));
         let failed_days: Vec<_> = (0..KEEP_DAYS)
             .rev()
             .map(|i| {
@@ -1985,7 +1985,7 @@ impl Security {
         };
         let panel_failed24: u32 = self.st.panel_failed.values().flat_map(|m| m.values()).sum();
         let mut probes: Vec<_> = self.st.probe_paths.iter().collect();
-        probes.sort_by(|a, b| b.1.0.cmp(&a.1.0));
+        probes.sort_by_key(|a| std::cmp::Reverse(a.1.0));
         let web_days: Vec<_> = (0..KEEP_DAYS)
             .rev()
             .map(|i| {

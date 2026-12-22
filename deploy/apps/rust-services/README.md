@@ -8,7 +8,7 @@ its former Elysia APIs now use native Rust. gRPC remains deferred. See `HANDOFF.
 
 ## Build and test
 
-Use Rust **1.90.0**. Every direct dependency is exact; all 63 locked registry
+Use Rust **1.99.1**. Every direct dependency is exact; all 63 locked registry
 versions are a subset of the weather API lock audited on 2026-10-17, plus `sha2` 0.10.9
 and its dependencies at the native runtime's versions (audited again 2026-10-24). Re-audit
 release ages and yanks before adding/updating any dependency. No new image base:
@@ -17,10 +17,10 @@ a static x86-64 Linux binary in `scratch`, with no JS runtime or shell.
 
 ```sh
 cd deploy/apps/rust-services
-cargo +1.90.0 fmt --check
-cargo +1.90.0 clippy --locked --all-targets -- -D warnings
-cargo +1.90.0 test --locked
-cargo +1.90.0 build --locked
+cargo +1.99.1 fmt --check
+cargo +1.99.1 clippy --locked --all-targets -- -D warnings
+cargo +1.99.1 test --locked
+cargo +1.99.1 build --locked
 python3 tests/http_contract.py
 python3 tests/memory_regression.py
 python3 ../../../backend/scripts/audit_rust_lock.py --added-on YYYY-MM-DD --lock Cargo.lock
@@ -162,7 +162,7 @@ Build with `deploy/apps/build.sh rust` on the VPS. Only restart the changed role
 `backup` additionally needs `build.sh backup` for its pinned tool image. Native
 services deploy from this repository, independently of app-repo autodeploy.
 
-Run `cargo +1.90.0 fmt --check`, strict Clippy, `test --locked`, `build --locked`,
+Run `cargo +1.99.1 fmt --check`, strict Clippy, `test --locked`, `build --locked`,
 and the three Python contracts in `runtime/tests/`. The JavaScript contracts in
 `../services/tests/` cross-test native Yjs/Party Play, Dock reports/Web Push and
 reminder receipts. Set `APPS_RUST_{ROOMS,SYNC,CHAT,REMINDERS}_BIN` to the built binary.

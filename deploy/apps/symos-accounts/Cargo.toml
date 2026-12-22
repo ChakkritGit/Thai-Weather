@@ -2,7 +2,7 @@
 name = "symos-accounts"
 version = "1.0.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.99"
 publish = false
 
 # The same pins as rust-services/runtime where they overlap; argon2 0.5.3 (2024) for the password hashes

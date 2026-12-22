@@ -1,6 +1,6 @@
 # Weather API runtime
 
-Rust 1.90.0 / Axum owns the HTTP listener, routing, coordinate/query validation,
+Rust 1.99.1 / Axum owns the HTTP listener, routing, coordinate/query validation,
 admin authorization, CORS, gzip, minute/day quotas, OpenAPI, GeoNames search,
 verification/GeoJSON files and persisted uint8 map slices. The public URLs and
 weather payloads remain compatible with the previous API.
@@ -24,11 +24,11 @@ concurrency and timeouts; there is no public Python port or URL-forwarding proxy
 
 ```sh
 cd backend
-rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
-cargo +1.90.0 fmt --manifest-path rust-api/Cargo.toml --check
-cargo +1.90.0 clippy --locked --all-targets --manifest-path rust-api/Cargo.toml -- -D warnings
-cargo +1.90.0 test --locked --manifest-path rust-api/Cargo.toml
-cargo +1.90.0 build --locked --manifest-path rust-api/Cargo.toml
+rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+cargo +1.99.1 fmt --manifest-path rust-api/Cargo.toml --check
+cargo +1.99.1 clippy --locked --all-targets --manifest-path rust-api/Cargo.toml -- -D warnings
+cargo +1.99.1 test --locked --manifest-path rust-api/Cargo.toml
+cargo +1.99.1 build --locked --manifest-path rust-api/Cargo.toml
 .venv/bin/ruff check app tests scripts verify
 .venv/bin/ruff format --check app tests scripts verify
 THWX_RUST_TEST_BIN="$PWD/rust-api/target/debug/thwx-api" .venv/bin/pytest -q

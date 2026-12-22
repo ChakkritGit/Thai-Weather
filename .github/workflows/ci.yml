@@ -31,29 +31,29 @@ jobs:
       - run: ruff check app tests scripts verify
       - run: ruff format --check app tests scripts verify
       - name: Pinned Rust toolchain
-        run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
-      - run: cargo +1.90.0 fmt --manifest-path rust-api/Cargo.toml --check
-      - run: cargo +1.90.0 clippy --locked --all-targets --manifest-path rust-api/Cargo.toml -- -D warnings
-      - run: cargo +1.90.0 test --locked --manifest-path rust-api/Cargo.toml
-      - run: cargo +1.90.0 build --locked --manifest-path rust-api/Cargo.toml
+        run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+      - run: cargo +1.99.1 fmt --manifest-path rust-api/Cargo.toml --check
+      - run: cargo +1.99.1 clippy --locked --all-targets --manifest-path rust-api/Cargo.toml -- -D warnings
+      - run: cargo +1.99.1 test --locked --manifest-path rust-api/Cargo.toml
+      - run: cargo +1.99.1 build --locked --manifest-path rust-api/Cargo.toml
       - run: pytest -q
         env:
           THWX_RUST_TEST_BIN: ${{ github.workspace }}/backend/rust-api/target/debug/thwx-api
       - name: Rust Dock collector and real HTTP fixture tests
         working-directory: deploy/apps/rust-services
         run: |
-          cargo +1.90.0 fmt --check
-          cargo +1.90.0 clippy --locked --all-targets -- -D warnings
-          cargo +1.90.0 test --locked
-          cargo +1.90.0 build --locked
+          cargo +1.99.1 fmt --check
+          cargo +1.99.1 clippy --locked --all-targets -- -D warnings
+          cargo +1.99.1 test --locked
+          cargo +1.99.1 build --locked
           python3 tests/http_contract.py
       - name: Rust app services and isolated HTTP contracts
         working-directory: deploy/apps/rust-services/runtime
         run: |
-          cargo +1.90.0 fmt --check
-          cargo +1.90.0 clippy --locked --all-targets -- -D warnings
-          cargo +1.90.0 test --locked
-          cargo +1.90.0 build --locked
+          cargo +1.99.1 fmt --check
+          cargo +1.99.1 clippy --locked --all-targets -- -D warnings
+          cargo +1.99.1 test --locked
+          cargo +1.99.1 build --locked
           python3 tests/http_contract.py
           python3 tests/gateway_contract.py
           python3 tests/web_api_contract.py

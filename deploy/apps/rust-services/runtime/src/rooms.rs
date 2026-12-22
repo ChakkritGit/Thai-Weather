@@ -27,7 +27,8 @@ use std::{
 use tokio::sync::mpsc;
 use tonic::service::Routes;
 use yrs::{
-    Doc, ReadTxn, Subscription, Transact,
+    Doc, ReadTxn, Transact,
+    block::ClientID,
     encoding::read::Cursor,
     sync::{
         Awareness,
@@ -46,7 +47,7 @@ const TOTAL_BYTES: usize = 1 << 30;
 const MAX_MESSAGE: usize = 16 << 20;
 struct Connection {
     send: mpsc::Sender<Ws>,
-    clients: HashSet<u64>,
+    clients: HashSet<ClientID>,
 }
 type Connections = Arc<Mutex<HashMap<u64, Connection>>>;
 struct Room {
@@ -54,8 +55,6 @@ struct Room {
     connections: Connections,
     origin: Arc<AtomicU64>,
     bytes: usize,
-    _doc_sub: Subscription,
-    _awareness_sub: Subscription,
 }
 fn broadcast(conns: &Connections, data: Vec<u8>, except: u64) {
     let data = Ws::Binary(data.into());
@@ -70,19 +69,18 @@ impl Room {
         let doc = Doc::new();
         let cs = connections.clone();
         let sender = origin.clone();
-        let doc_sub = doc
-            .observe_update_v1(move |_, event| {
-                broadcast(
-                    &cs,
-                    Message::Sync(SyncMessage::Update(event.update.clone())).encode_v1(),
-                    sender.load(Ordering::Relaxed),
-                )
-            })
-            .expect("document observer");
-        let awareness = Awareness::new(doc);
+        doc.observe_update_v1("relay", move |_, event| {
+            broadcast(
+                &cs,
+                Message::Sync(SyncMessage::Update(event.update.clone())).encode_v1(),
+                sender.load(Ordering::Relaxed),
+            )
+        })
+        .expect("document observer");
+        let mut awareness = Awareness::new(doc);
         let cs = connections.clone();
         let sender = origin.clone();
-        let awareness_sub = awareness.on_update(move |awareness, event, _| {
+        awareness.on_update("relay", move |awareness, event, _| {
             let id = sender.load(Ordering::Relaxed);
             {
                 let mut conns = cs.locked();
@@ -109,8 +107,6 @@ impl Room {
             connections,
             origin,
             bytes: 0,
-            _doc_sub: doc_sub,
-            _awareness_sub: awareness_sub,
         }
     }
     fn input(&mut self, id: u64, data: &[u8], total: &AtomicUsize) -> Result<(), ()> {
@@ -133,7 +129,7 @@ impl Room {
         let message = Message::decode(&mut decoder).map_err(|_| ())?;
         self.origin.store(id, Ordering::Relaxed);
         let result = DefaultProtocol
-            .handle_message(&self.awareness, message)
+            .handle_message(&mut self.awareness, message)
             .map_err(|_| ());
         self.origin.store(0, Ordering::Relaxed);
         if let Some(response) = result?
@@ -143,7 +139,7 @@ impl Room {
         }
         Ok(())
     }
-    fn expire(&self) {
+    fn expire(&mut self) {
         let now = millis() as u64;
         let stale = self
             .awareness
@@ -201,7 +197,7 @@ impl Hub {
         let Some(room) = rooms.get(name).cloned() else {
             return;
         };
-        let r = room.locked();
+        let mut r = room.locked();
         let conn = r.connections.locked().remove(&id);
         if let Some(conn) = conn {
             for client in conn.clients {

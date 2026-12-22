@@ -53,11 +53,11 @@ Web: <http://localhost:3000> · API schema: <http://localhost:8000/api/v1/openap
 ### พัฒนาในเครื่อง
 
 ```bash
-# backend (Rust 1.90.0 + Python ≥ 3.11)
+# backend (Rust 1.99.1 + Python ≥ 3.11)
 cd backend
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-THWX_PYTHON="$PWD/.venv/bin/python" cargo +1.90.0 run --locked --manifest-path rust-api/Cargo.toml
+THWX_PYTHON="$PWD/.venv/bin/python" cargo +1.99.1 run --locked --manifest-path rust-api/Cargo.toml
 
 # frontend – Next.js (Node ≥ 20)
 cd frontend

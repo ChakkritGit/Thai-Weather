@@ -2,7 +2,7 @@
 name = "apps-runtime"
 version = "1.0.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.99"
 publish = false
 
 [dependencies]
@@ -27,7 +27,7 @@ reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-
 jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["rust_crypto"] }
 base64 = "=0.23.1"
 futures-util = { version = "=0.3.34", features = ["sink"] }
-yrs = { version = "=0.24.0", features = ["sync"] }
+yrs = { version = "=0.28.2", features = ["sync"] }
 rand = "=0.10.5"
 p256 = { version = "=0.14.0", features = ["ecdh", "ecdsa"] }
 aes-gcm = "=0.11.1"

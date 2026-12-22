@@ -286,7 +286,7 @@ impl LogTail {
         {
             clients.extend(s);
         }
-        paths.sort_by(|a, b| b.1.cmp(&a.1));
+        paths.sort_by_key(|a| std::cmp::Reverse(a.1));
         json!({"paths":paths.into_iter().take(12).map(|(key,count)|{let mut parts=key.split('\0');json!({"host":parts.next().unwrap_or(""),"path":parts.next().unwrap_or(""),"method":parts.next().unwrap_or(""),"count":count})}).collect::<Vec<_>>(),"unique_clients":clients.len()})
     }
 }

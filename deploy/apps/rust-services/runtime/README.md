@@ -9,13 +9,13 @@ Original HTTP paths, environment names, volume paths, secrets and SQLite schemas
 are retained. Frozen Bun implementations in `../../services/tests/oracle/` are
 fixture oracles only, excluded from production images.
 
-## Checks (Rust 1.90.0)
+## Checks (Rust 1.99.1)
 
 ```
-cargo +1.90.0 fmt --check
-cargo +1.90.0 clippy --locked --all-targets -- -D warnings
-cargo +1.90.0 test --locked
-cargo +1.90.0 build --locked
+cargo +1.99.1 fmt --check
+cargo +1.99.1 clippy --locked --all-targets -- -D warnings
+cargo +1.99.1 test --locked
+cargo +1.99.1 build --locked
 python3 tests/http_contract.py
 python3 tests/gateway_contract.py
 python3 tests/web_api_contract.py
