@@ -408,6 +408,17 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### nginx 1.30.9 for Dock and symos-updates (2026-12-22, Claude)
+
+- Owner: "อัปเดทเลย" (waived the 14-day wait, image pushed 12-12). 8c6576c. Of its six CVEs one matches Dock's config:
+  CVE-2026-137663 (MEDIUM, `auth_request` + a request body being discarded: an unauthenticated client can restart the
+  worker, no data exposed). `nginx -t` passed on both configs with the new image; Dock was back in 2.4 s; 16 public
+  answers are byte-identical to before; the signed-in path was checked on a throwaway copy with a stand-in Portainer.
+  Rollback `nginx-slim:rollback-20261222`, removed by timer `cleanup-nginx-20261229`.
+- **Open: NPM (the edge) is OpenResty 1.31.8.1**, inside the affected range of CVE-2026-137663 (it has `auth_request`
+  in two places) and CVE-2026-141128 (TLS 1.3 keepalive, worker crash); not tested, backports unknown. The newest NPM
+  (2.17.1, 11-19) and OpenResty (1.31.9.1, 11-25) both predate the fixes. Take the next NPM release with nginx 1.31.11.
+
 ### Heavy page work moved off the main thread (2026-12-21, Claude)
 
 Owner asked which work in the five apps could run in the background so the UI stops stuttering and uses less memory,
@@ -437,8 +448,7 @@ chunks); every worker below falls back to the page where it cannot start or dies
   moved fastq 1.20.3 -> 1.20.5 (12-14, under 14 days, through @next/eslint-plugin-next): put back to 1.20.3 in the
   lockfiles, so each lock moves only the Next packages. typecheck/lint/tests/builds passed; every container reports
   16.5.2 and every site answers 200. 16.5.3 (12-17) is bug fixes only: not taken.
-- Still waiting (owner's call, not waived): nginx 1.30.9 for `nginx-slim` (Dock, symos-updates; 6 MEDIUM, base
-  image pushed 12-12, eligible 12-26); stray semver 6.3.1 in the five Next app images (MEDIUM, nothing loads it,
+- Still waiting (owner's call, not waived; nginx 1.30.9 went in 12-22): stray semver 6.3.1 in the five Next app images (MEDIUM, nothing loads it,
   6.3.2 eligible). Host curl 8.5.0-2ubuntu10.17 goes in with unattended-upgrades. Portainer 2.45.6 and NPM 2.17.1
   are the newest (NPM still OpenResty 1.31.8.1, HTTP/2 stays off).
 - Portfolio 064e010 (owner's ask): when a track stops and the studio accent comes back, the wavy ring + glitter
