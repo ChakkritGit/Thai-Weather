@@ -51,6 +51,8 @@ const nextConfig = {
       { source: '/:path*', headers: BASE_HEADERS },
       // the font files never change under a name; a new cut gets a new file name
       { source: '/fonts/plex/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      // every link to these carries ?v=ICON_VERSION
+      { source: '/app-icons/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       // the forecast's condition icons, for other apps using the public API (/developers): any site may load them, and
       // they are cached a day (a redraw keeps the names)
       {

@@ -27,6 +27,11 @@ const JOBS = [
     await page.locator('#c').screenshot({ path: path.join(pub, out) });
   }
   await browser.close();
+  // the splash's mark: 6 KB where the 192 px PNG was 39
+  await require('sharp')(path.join(pub, 'app-icons/icon-512.png'))
+    .resize(228, 228)
+    .webp({ quality: 92, smartSubsample: true, effort: 6 })
+    .toFile(path.join(pub, 'app-icons/mark-228.webp'));
   // satori embeds the art in splash screens and OG cards; a JPEG keeps that data URI small
   const art = path.join(pub, 'app-icons/art-768.png');
   execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', art, '--out', art.replace('.png', '.jpg')]);
