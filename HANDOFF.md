@@ -498,8 +498,7 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
 - WebProfile pins `mysql2` 3.26.1 in `overrides` (only the Prisma CLI brings it; the advisory has no Prisma release yet).
 - **Held back, with the reason**: glisse 1.0.2 (+40 KB script and +10 KB styles gzipped on every page, and the dark bar
   turns grey without its rim line: the owner's look would change); TypeScript 7 and ESLint 10 (typescript-eslint and
-  eslint-config-next's plugins do not take them); yrs 0.28 (needs a compiler newer than the pinned 1.90, and it holds the
-  Whiteboard's boards); reqwest 0.13 (would change the TLS library); serde 1.0.230 (a few hours short of 14 days; 1.0.229
+  eslint-config-next's plugins do not take them); reqwest 0.13 (would change the TLS library); serde 1.0.230 (a few hours short of 14 days; 1.0.229
   is withdrawn, and the new release names only an attribute fix); @types/node 26 (the runtime is Node 24); Next 16.5.3, pillow (no fix out
   for GHSA-rr9w-vmjp-9cg9, needs ImageMath, not called here).
 - Server side: new images compared first. The collector's three ranges equal; the forecast API's 34 answers equal, with
@@ -511,6 +510,16 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   --no-deps` with no names recreated every changed service at once, the forecast API before its idle check (it was idle,
   2.2 h into its run) and health/weather-web-api without rollout. Take names from `docker compose config --services`
   and stop when the list is empty.
+- Second round the same evening (owner asked whether a newer compiler exists): **Rust 1.90.0 -> 1.99.1** in all five
+  Dockerfiles, CI and `proto/generate.sh` (1.100.1 exists, but its bookworm image was rebuilt on 12-19), with **yrs 0.24 ->
+  0.28.2**: observers are named and live in the document, awareness needs `&mut`, client ids have their own type. The
+  rooms are in memory only, so no saved board depends on it. `node deploy/dock/build-bases.mjs` after changing a `FROM`.
+  In service 18:54-18:56 Bangkok with the corrected script: 34 forecast API answers and three collector ranges equal to the
+  old images offline, run 20261222T0900Z kept, 31 containers and 0 unhealthy, eight sites clean in WebKit and Chromium, and
+  a throwaway live room passed strokes, Thai text, deletes, cursors and a late joiner. The swap waits on
+  `/run/apps-autodeploy.lock` in silence while autodeploy builds. Old images: `:rollback-20261222b`, removed 12-29.
+- **Portfolio logo ornaments in 3D** (WebProfile 6144099, owner's ask): modelled in `scripts/festival-3d`, rendered once to
+  WebPs of 3-8 KB; `?festival=christmas` (or another id) shows one out of season.
 - Way back: `:rollback-20261222` tags of all twelve images, removed by `cleanup-libs-20261229.timer` (a unit file).
 - Tonight's Doomsday removal was rehearsed on this code: script, tsc, 108 tests and build pass.
 
