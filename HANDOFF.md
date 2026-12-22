@@ -427,19 +427,42 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   the origin from outside. Certificates 2 and 3 are unused but still in NPM, which logs a failed renewal every hour
   until they are deleted (owner's yes needed). Before-copies: `/root/npm-cert-20261222`, removed 12-29 by
   `cleanup-nginx-20261229`.
-- **Open, small**: ten Rust containers run since 12-14 on an `apps-rust:local` image that later builds replaced. Their
-  code is current (only analytics and dock-metrics changed since), but Trivy cannot scan an image that is gone;
-  recreate them at the next Rust change. Database `cf_chattest` (3 users, 29 messages, last 2026-11-06, no
-  connections) and the `*.before-db-move` env files are left over from tests and the Supabase move. No DMARC record,
-  DNSSEC or CAA. Cloudflare's minimum TLS is 1.3, so API clients limited to 1.2 cannot connect.
+- **Open, small**: the `*.before-db-move` env files are left over from the Supabase move. No DNSSEC or CAA. Cloudflare's
+  minimum TLS is 1.3, so API clients limited to 1.2 cannot connect.
 - **Real visitors, p75, last 14 days**: portfolio LCP 0.66 s, Thai Weather 0.67 s, all good. Over the limit: CalorieFlow
-  INP 320 ms (17 samples; over 28 days, 19 of 56 phone visits had a tap of 240-456 ms, desktop none; the beacon sends no
-  target, so which tap is unknown) and Whiteboard TTFB 950 ms (visitors abroad; Thailand 526 ms), as HTML is not
-  cached at the edge.
+  INP 320 ms (17 samples; over 28 days, 19 of 56 phone visits had a tap of 240-456 ms, desktop none) and Whiteboard TTFB 950 ms (visitors abroad; Thailand 526 ms). Both followed up below.
 - **Sound**: no broken link in any sitemap, no console error, no sideways scroll elsewhere, accessibility 100
   everywhere; forecast, radar and air data current; backups ran; direct access to the origin refused; no secret or source
   map in public JS; private endpoints answer 401; every table the web roles reach has row security; npm audit has
   semver (waived) and mysql2 through the prisma CLI (not in the image).
+
+### Follow-up of the audit: slow taps, visitors abroad, DMARC (2026-12-22, Claude)
+
+- **CalorieFlow names its slowest tap** (af59abe, `src/lib/slow-tap.ts`): the INP beacon carries `d`, "page control event
+  wait/work/paint" in ms. Controls are named by markup only (link path without ids, else id or classes), never text; the
+  privacy page says so. Next's `webVitalsAttribution` does nothing in the App Router. The analytics service (eb8aad1)
+  keeps it in a table of its own, `taps`, so an older image can still write to the database. Read it after a week or two:
+  `SELECT detail, value FROM taps WHERE host LIKE 'calorieflow%' AND value > 200 ORDER BY value DESC` on
+  `/var/lib/docker/volumes/apps_analytics-data/_data/analytics.db`. Before it: 16 of 43 visits on `/` and 3 of 6 on `/add`
+  were over 200 ms, nearly all iPhone Safari (the path is where the visit ended, not where the tap was).
+- **Whiteboard abroad**: the first request from a far Cloudflare city took 1.0-1.4 s, a warm one 0.2-0.3 s: the time went
+  into opening a connection to the server. Two parts, both needed. A cache rule (zone ruleset phase
+  `http_request_cache_settings`) caches only `/` and `/en`, without a query or the `rsc` header, for the
+  `Cloudflare-CDN-Cache-Control: max-age=120` the app sends (Whiteboard next.config.ts; without that header Next's own
+  `s-maxage` is a year, so never remove one without the other). Smart Tiered Cache needs **both** switches,
+  `argo/tiered_caching` and `cache/tiered_cache_smart_topology_enable`; with only the second nothing changed. It is
+  zone-wide and also serves every app's static files. Measured from GitHub's US
+  runners, first request per city: 1.0-1.4 s before; 0.2-0.3 s with a copy in the upper tier; 0.33-0.38 s (one 0.70) with
+  every layer expired. The unchanged portfolio took 1.0-1.4 s in the same runs. It has more visitors abroad (52 in 30
+  days, Whiteboard 7), but `/` picks a language and sets a cookie, so this rule cannot simply be widened to it.
+- **DMARC**: `_dmarc` is `p=reject` with reports to Cloudflare (Email > DMARC Management). The only sender is the status
+  Worker; Gmail's headers on its 2026-10-16 mail show SPF and DKIM both passing for chakkritton.com itself. Anything
+  new that sends as @chakkritton.com needs its own SPF/DKIM first, or its mail is refused.
+- **Dropped** database and role `cf_chattest` (three made-up users). It was not in the nightly dumps, so a last copy is
+  `/opt/apps/backups/cf_chattest-final-2026-12-22.dump`, removed by the 14-day cleanup. The env-gated PIN tests in
+  CalorieFlow's API want a database of that name on 127.0.0.1:15432: create an empty one when they are next needed.
+- All ten other `apps-rust` services recreated on the new image, so Trivy sees them again. Rollback
+  `apps-rust:rollback-20261222`.
 
 ### nginx 1.30.9 for Dock and symos-updates (2026-12-22, Claude)
 
