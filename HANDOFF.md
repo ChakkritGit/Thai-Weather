@@ -421,9 +421,10 @@ chunks); every worker below falls back to the page where it cannot start or dies
   ImageBitmap. A CPU profile over 8 s of play had ~1.4 s of `renderGrid` + `toDataURL` on the main thread before and
   none after; screenshots against live differed by 0.00-0.02% (the clock). Deployed.
 - Drive Music fcf9562: track analysis in `lib/analysis.worker.ts` (decode stays on the page: no audio context in
-  workers); loudness decodes at 22.05 kHz in a one-frame OfflineAudioContext with a rate-scaled stride (was the
-  device rate in a real AudioContext, under half the memory now); the sync clock ticks only while another device's
-  playback is shown (it re-rendered every player consumer twice a second).
+  workers); loudness decodes in a one-frame OfflineAudioContext at a fixed 44.1 kHz (was a real AudioContext at the
+  device rate; 15f53f3 undid a 22.05 kHz decode that measured bright tracks up to 1.6 dB quieter than saved gains);
+  the sync clock ticks only while another device's playback is shown (it re-rendered every player consumer twice a
+  second).
 - CalorieFlow 62545e7: Safari's zxing barcode reading in `lib/barcode.worker.ts` (checked in WebKit and Chromium with
   a drawn EAN-13); food photo, avatar and share card encode via `toBlob` (`lib/canvas-data-url.ts`) not `toDataURL`.
 
