@@ -421,10 +421,12 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   the portfolio's contact form (0287d98). CalorieFlow's sign-in was 12 px too wide on a 390 px phone in English, and
   `.rise` starts at opacity 0.01, as Chromium recorded no first contentful paint from 0 (36331f3). Thai Weather's splash
   icon is a 6 KB WebP, was a 39 KB PNG, and `/app-icons` (always `?v=`) is cached for a year (f4bfcd0).
-- **Open: the Let's Encrypt certificates of nginx. and portainer. cannot renew** and end **2027-01-11**. Cloudflare
-  Access (2026-11-13) answers the HTTP-01 challenge with its sign-in page; NPM logs "Some challenges have failed" every
-  hour. After that date Full (strict) refuses both hosts. Fix: point proxy hosts 2 and 3 at certificate 5 (the origin
-  CA certificate the other eight hosts use, valid to 2041), then delete certificates 2 and 3.
+- **Fixed: nginx. and portainer. would have gone down on 2027-01-11.** Their Let's Encrypt certificates could not renew:
+  Cloudflare Access (2026-11-13) answers the HTTP-01 challenge with its sign-in page. NPM proxy hosts 2 and 3 now use
+  certificate 5, the origin CA certificate the other eight hosts have (to 2041); checked on the server, as Access hides
+  the origin from outside. Certificates 2 and 3 are unused but still in NPM, which logs a failed renewal every hour
+  until they are deleted (owner's yes needed). Before-copies: `/root/npm-cert-20261222`, removed 12-29 by
+  `cleanup-nginx-20261229`.
 - **Open, small**: ten Rust containers run since 12-14 on an `apps-rust:local` image that later builds replaced. Their
   code is current (only analytics and dock-metrics changed since), but Trivy cannot scan an image that is gone;
   recreate them at the next Rust change. Database `cf_chattest` (3 users, 29 messages, last 2026-11-06, no
