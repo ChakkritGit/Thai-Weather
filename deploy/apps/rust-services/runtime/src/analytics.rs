@@ -26,6 +26,7 @@ const VITALS: [&str; 5] = ["LCP", "INP", "CLS", "FCP", "TTFB"];
 // Events per client IP per minute (a page view plus its vitals is ~6), and how many IPs one minute tracks.
 const PER_MINUTE: u32 = 120;
 const MAX_CLIENTS: usize = 50_000;
+const MAX_TAP: usize = 200;
 const HOSTS: &str = "chakkritton.com,expenses.chakkritton.com,whiteboard.chakkritton.com,drive-music.chakkritton.com,calorieflow.chakkritton.com,thai-weather.chakkritton.com";
 struct Analytics {
     db: Mutex<Connection>,
@@ -124,6 +125,16 @@ fn clean_path(v: &Value) -> Option<String> {
             .collect(),
     )
 }
+/// Keep what an app says about its slowest tap (which control, where the time went) as short plain text.
+fn tap(v: &Value) -> Option<String> {
+    let s: String = v
+        .as_str()?
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_TAP)
+        .collect();
+    (!s.trim().is_empty()).then_some(s)
+}
 fn ref_host(v: &Value, host: &str) -> Option<String> {
     let u = url::Url::parse(v.as_str()?).ok()?;
     let h = u.host_str()?.trim_start_matches("www.");
@@ -149,6 +160,7 @@ fn sweep(a: &Analytics) -> rusqlite::Result<()> {
     let cut = day(a.now() - a.keep * DAY);
     db.execute("DELETE FROM views WHERE day < ?", [&cut])?;
     db.execute("DELETE FROM vitals WHERE day < ?", [&cut])?;
+    db.execute("DELETE FROM taps WHERE day < ?", [&cut])?;
     Ok(())
 }
 fn ingest(a: &Analytics, h: &HeaderMap, b: &[u8]) -> rusqlite::Result<()> {
@@ -244,6 +256,14 @@ fn ingest(a: &Analytics, h: &HeaderMap, b: &[u8]) -> rusqlite::Result<()> {
                 dev
             ],
         )?;
+        if body["n"] == "INP"
+            && let Some(detail) = tap(&body["d"])
+        {
+            db.execute(
+                "INSERT INTO taps VALUES (?, ?, ?, ?, ?, ?, ?)",
+                params![now, today, host, path, body["v"].as_f64(), dev, detail],
+            )?;
+        }
     }
     Ok(())
 }
@@ -386,7 +406,7 @@ pub fn router() -> Result<Router, Box<dyn std::error::Error>> {
     };
     db.busy_timeout(Duration::from_secs(5))?;
     if !read_only {
-        db.execute_batch("PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS views (ts INTEGER NOT NULL, day TEXT NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, ref TEXT, country TEXT, device TEXT, browser TEXT, visitor TEXT NOT NULL); CREATE INDEX IF NOT EXISTS views_host_day ON views (host, day); CREATE TABLE IF NOT EXISTS vitals (ts INTEGER NOT NULL, day TEXT NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, value REAL NOT NULL, device TEXT); CREATE INDEX IF NOT EXISTS vitals_host_day ON vitals (host, day); CREATE TABLE IF NOT EXISTS salt (day TEXT PRIMARY KEY, value TEXT NOT NULL);")?;
+        db.execute_batch("PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS views (ts INTEGER NOT NULL, day TEXT NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, ref TEXT, country TEXT, device TEXT, browser TEXT, visitor TEXT NOT NULL); CREATE INDEX IF NOT EXISTS views_host_day ON views (host, day); CREATE TABLE IF NOT EXISTS vitals (ts INTEGER NOT NULL, day TEXT NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, value REAL NOT NULL, device TEXT); CREATE INDEX IF NOT EXISTS vitals_host_day ON vitals (host, day); CREATE TABLE IF NOT EXISTS taps (ts INTEGER NOT NULL, day TEXT NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, value REAL NOT NULL, device TEXT, detail TEXT NOT NULL); CREATE INDEX IF NOT EXISTS taps_host_day ON taps (host, day); CREATE TABLE IF NOT EXISTS salt (day TEXT PRIMARY KEY, value TEXT NOT NULL);")?;
     }
     let a = Arc::new(Analytics {
         db: Mutex::new(db),
@@ -463,6 +483,16 @@ mod tests {
             clean_path(&json!("/th/blog?secret=x#x")),
             Some("/th/blog".into())
         );
+        assert_eq!(
+            tap(&json!("a.tab /add\n8/200/40")),
+            Some("a.tab /add8/200/40".into())
+        );
+        assert_eq!(
+            tap(&json!("ก".repeat(500))).unwrap().chars().count(),
+            MAX_TAP
+        );
+        assert_eq!(tap(&json!(" ")), None);
+        assert_eq!(tap(&json!({"x": 1})), None);
         assert_eq!(
             ref_host(
                 &json!("https://www.google.com/?q=secret"),

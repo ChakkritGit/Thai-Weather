@@ -425,6 +425,13 @@ class Contracts(unittest.TestCase):
                     (iphone, "LCP", 600000),
                 ]:
                     post(p, ua, "1.1.1.1", {"t": "v", "p": "/", "n": n, "v": v})
+                for n, d in [
+                    ("INP", "a.lg-tab /health 16/280/40"),
+                    ("INP", None),
+                    ("INP", {"x": 1}),
+                    ("CLS", "not a tap"),
+                ]:
+                    post(p, iphone, "1.1.1.1", {"t": "v", "p": "/", "n": n, "v": 336, "d": d})
                 post(p, "Googlebot", "3.3.3.3", {"t": "pv", "p": "/"})
                 self.assertEqual(
                     request(
@@ -466,6 +473,10 @@ class Contracts(unittest.TestCase):
                 with contextlib.closing(sqlite3.connect(db)) as sql:
                     self.assertEqual(
                         len(sql.execute("SELECT * FROM salt").fetchall()), 1
+                    )
+                    self.assertEqual(
+                        sql.execute("SELECT host,path,value,device,detail FROM taps").fetchall(),
+                        [("chakkritton.com", "/", 336.0, "mobile", "a.lg-tab /health 16/280/40")],
                     )
                     rows = sql.execute("SELECT visitor,path,ref FROM views").fetchall()
                     self.assertEqual(rows[0][0], rows[1][0])
