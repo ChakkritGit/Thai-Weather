@@ -11,7 +11,7 @@ axum = { version = "=0.8.9", default-features = false, features = ["http1", "tok
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "io-util"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.157"
-tokio-postgres = "=0.7.18"
+tokio-postgres = "=0.7.19"
 argon2 = { version = "=0.5.3", features = ["std"] }
 rand = "=0.8.8"
 sha2 = "=0.10.9"

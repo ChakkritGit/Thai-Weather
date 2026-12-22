@@ -10,7 +10,7 @@ axum = { version = "=0.8.9", default-features = false, features = ["http1", "tok
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "fs", "io-util"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.157"
-hyper = { version = "=1.13.0", features = ["client", "http1"] }
+hyper = { version = "=1.13.1", features = ["client", "http1"] }
 hyper-util = { version = "=0.1.21", features = ["client-legacy", "http1", "tokio"] }
 http-body-util = "=0.1.5"
 bytes = "=1.12.2"
@@ -32,7 +32,7 @@ rand = "=0.10.5"
 p256 = { version = "=0.14.0", features = ["ecdh", "ecdsa"] }
 aes-gcm = "=0.11.1"
 hkdf = "=0.13.0"
-tokio-postgres = "=0.7.18"
+tokio-postgres = "=0.7.19"
 tokio-util = { version = "=0.7.20", features = ["io"] }
 # gRPC between the native services (proto/internal.proto; generated code in src/pb, see proto/generate.sh)
 tonic = { version = "=0.14.9", default-features = false, features = ["codegen", "server", "channel", "router"] }
