@@ -20,7 +20,7 @@ from http_contract import HOSTS, request, value
 ROOT = Path(__file__).resolve().parents[4]
 NGINX = os.environ.get(
     "DATABASE_TEST_NGINX_IMAGE",
-    "nginx:1.30.8-alpine3.24-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900",
+    "nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682",
 )
 POSTGRES = os.environ.get("DATABASE_TEST_POSTGRES_IMAGE", "postgres:17.12-alpine3.24")
 IMAGE = os.environ.get("APPS_RUST_TEST_IMAGE", "apps-rust:local")

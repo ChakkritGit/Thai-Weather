@@ -58,7 +58,7 @@ services:
   # Minimal, mobile-first Docker dashboard: static page + /api forwarded to Portainer (deploy/dock).
   # No Docker socket here – login and every Docker call go through Portainer.
   dock:
-    # deploy/nginx: stable slim nginx 1.30.8 + Alpine's security fixes (built by docker-compose.build.yml;
+    # deploy/nginx: stable slim nginx 1.30.9 + Alpine's security fixes (built by docker-compose.build.yml;
     # the apps stack builds the same image for symos-updates)
     image: nginx-slim:local
     container_name: dock
