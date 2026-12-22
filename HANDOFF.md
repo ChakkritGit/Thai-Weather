@@ -444,7 +444,9 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   keeps it in a table of its own, `taps`, so an older image can still write to the database. Read it after a week or two:
   `SELECT detail, value FROM taps WHERE host LIKE 'calorieflow%' AND value > 200 ORDER BY value DESC` on
   `/var/lib/docker/volumes/apps_analytics-data/_data/analytics.db`. Before it: 16 of 43 visits on `/` and 3 of 6 on `/add`
-  were over 200 ms, nearly all iPhone Safari (the path is where the visit ended, not where the tap was).
+  were over 200 ms, nearly all iPhone Safari (the path is where the visit ended, not where the tap was). Checked live in
+  both engines with a button slowed by 260 ms: Chromium files it under work of the `click`, Safari under paint of the
+  `pointerdown`, so read Safari's third number as "handlers and paint".
 - **Whiteboard abroad**: the first request from a far Cloudflare city took 1.0-1.4 s, a warm one 0.2-0.3 s: the time went
   into opening a connection to the server. Two parts, both needed. A cache rule (zone ruleset phase
   `http_request_cache_settings`) caches only `/` and `/en`, without a query or the `rsc` header, for the
@@ -462,7 +464,7 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   `/opt/apps/backups/cf_chattest-final-2026-12-22.dump`, removed by the 14-day cleanup. The env-gated PIN tests in
   CalorieFlow's API want a database of that name on 127.0.0.1:15432: create an empty one when they are next needed.
 - All ten other `apps-rust` services recreated on the new image, so Trivy sees them again. Rollback
-  `apps-rust:rollback-20261222`.
+  `apps-rust:rollback-20261222`, removed 12-29 by `cleanup-nginx-20261229`.
 
 ### nginx 1.30.9 for Dock and symos-updates (2026-12-22, Claude)
 
