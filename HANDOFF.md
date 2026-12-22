@@ -424,9 +424,9 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
 - **Fixed: nginx. and portainer. would have gone down on 2027-01-11.** Their Let's Encrypt certificates could not renew:
   Cloudflare Access (2026-11-13) answers the HTTP-01 challenge with its sign-in page. NPM proxy hosts 2 and 3 now use
   certificate 5, the origin CA certificate the other eight hosts have (to 2041); checked on the server, as Access hides
-  the origin from outside. Certificates 2 and 3 are unused but still in NPM, which logs a failed renewal every hour
-  until they are deleted (owner's yes needed). Before-copies: `/root/npm-cert-20261222`, removed 12-29 by
-  `cleanup-nginx-20261229`.
+  the origin from outside. Certificates 2 and 3 were deleted the same day (owner: "ลบเลย"): `certbot delete` for
+  npm-2 and npm-3, and `is_deleted` in NPM's database. Copies of both and of the database: `/root/npm-cert-20261222`,
+  removed 12-29 by `cleanup-nginx-20261229`.
 - **Open, small**: the `*.before-db-move` env files are left over from the Supabase move. No DNSSEC or CAA. Cloudflare's
   minimum TLS is 1.3, so API clients limited to 1.2 cannot connect.
 - **Real visitors, p75, last 14 days**: portfolio LCP 0.66 s, Thai Weather 0.67 s, all good. Over the limit: CalorieFlow
@@ -455,8 +455,23 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   `argo/tiered_caching` and `cache/tiered_cache_smart_topology_enable`; with only the second nothing changed. It is
   zone-wide and also serves every app's static files. Measured from GitHub's US
   runners, first request per city: 1.0-1.4 s before; 0.2-0.3 s with a copy in the upper tier; 0.33-0.38 s (one 0.70) with
-  every layer expired. The unchanged portfolio took 1.0-1.4 s in the same runs. It has more visitors abroad (52 in 30
-  days, Whiteboard 7), but `/` picks a language and sets a cookie, so this rule cannot simply be widened to it.
+  every layer expired. The unchanged portfolio took 1.0-1.4 s in the same runs.
+- **Portfolio abroad** (52 visitors in 30 days, Whiteboard 7): the same, but `/` picks a language and pages set a cookie.
+  - Two cache rules (English, Japanese) beside Whiteboard's, for the prerendered pages only: home, about, topics and
+    the pages under blog, projects and topics. They match only a reader the site would answer in that language without
+    setting a cookie: `NEXT_LOCALE` is that language, or there is no cookie, the first `Accept-Language` is it and no other
+    site language is named. Queries, `rsc`, share images and a signed-in session go to the server.
+  - Two redirect rules (phase `http_request_dynamic_redirect`) send the same readers from `/` to `/en` or `/ja` at the
+    edge. Everyone else, and every Thai page, is still decided by next-intl.
+  - The app sends `Cloudflare-CDN-Cache-Control: max-age=60` on those pages (WebProfile next.config.ts). Never list a page
+    there that reads the query or the session: the header wins over `no-store`. Without it `about` would stay a day.
+  - A change published in the studio reaches these readers about a minute later; the signed-in owner sees it at once.
+  - A new language, page type or cookie name needs the rules changed too. `cf rulesets entrypoint update` replaces every
+    rule in the phase: `get` first and send them all.
+  - Checked: 32 combinations of page, language and cookie, and the language switch in WebKit and Chromium. English first
+    visit from US runners: `/` 0.85-1.14 s (one 0.31) then `/en` 0.56-1.36 s before; 0.02 s then 0.03-0.26 s after,
+    0.32-0.45 s when the copy had expired. Empty 503s with `cf-speculation-refused` are Cloudflare's Speed Brain
+    declining a prefetch of an uncached page; the click itself is normal.
 - **DMARC**: `_dmarc` is `p=reject` with reports to Cloudflare (Email > DMARC Management). The only sender is the status
   Worker; Gmail's headers on its 2026-10-16 mail show SPF and DKIM both passing for chakkritton.com itself. Anything
   new that sends as @chakkritton.com needs its own SPF/DKIM first, or its mail is refused.
