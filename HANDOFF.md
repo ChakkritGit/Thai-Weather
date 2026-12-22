@@ -481,6 +481,19 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
 - All ten other `apps-rust` services recreated on the new image, so Trivy sees them again. Rollback
   `apps-rust:rollback-20261222`, removed 12-29 by `cleanup-nginx-20261229`.
 
+### Host patches, kernel 6.8.0-163 and a reboot (2026-12-22, Claude)
+
+- Owner: "อัปเดทหน่อย" (Dock showed 7 pending, all security), then approved the kernel and the reboot. First jq/libjq1
+  1.7.1-3ubuntu0.24.04.4 and krb5 1.20.1-6ubuntu2.13 (five packages), with ssh, fwupd and packagekit restarted onto them.
+  Then `apt-get --with-new-pkgs upgrade`: kernel 6.8.0-163.163 (uploaded 12-07, in noble-updates only; its changelog
+  names 399 CVEs).
+- Rebooted 17:25 Bangkok with the refresher idle and run 20261222T0900Z 1.3 h old: sites away for about 58 s, the same 31
+  containers back, same run after (nothing fetched), no failed unit, 0 updates pending. Database errors in the logs are
+  only from the seconds of the shutdown and the start. Autoremove dropped 6.8.0-151; 6.8.0-155 stays as the way back.
+- **Timers made with `systemd-run` do not survive a reboot.** `cleanup-portainer-20261225`, `cleanup-patch-20261225` and
+  `cleanup-nginx-20261229` were transient; they are files in `/etc/systemd/system` now and were still scheduled after it.
+  Write such timers as files from the start.
+
 ### nginx 1.30.9 for Dock and symos-updates (2026-12-22, Claude)
 
 - Owner: "อัปเดทเลย" (waived the 14-day wait, image pushed 12-12). 8c6576c. Of its six CVEs one matches Dock's config:
