@@ -17,10 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use argon2::{
-    Argon2, PasswordHasher, PasswordVerifier,
-    password_hash::{PasswordHash, SaltString, rand_core::OsRng},
-};
+use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State},
@@ -29,7 +26,7 @@ use axum::{
     routing::{get, post, put},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use rand::RngCore;
+use rand::{TryRng, rngs::SysRng};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -212,8 +209,7 @@ fn token_hash(token: &str) -> Vec<u8> {
 async fn hash(app: &App, password: String) -> Result<String, Error> {
     let _turn = app.hashing.acquire().await.map_err(|_| Error::Unavailable)?;
     tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut OsRng);
-        Argon2::default().hash_password(password.as_bytes(), &salt).map(|h| h.to_string())
+        Argon2::default().hash_password(password.as_bytes()).map(|h| h.to_string())
     })
     .await
     .map_err(|_| Error::Unavailable)?
@@ -230,13 +226,12 @@ async fn verify(app: &App, password: String, stored: Option<String>) -> Result<b
         Some(s) => s,
         None => DUMMY
             .get_or_init(|| {
-                let salt = SaltString::generate(&mut OsRng);
-                Argon2::default().hash_password(b"not an account", &salt).map(|h| h.to_string()).unwrap_or_default()
+                Argon2::default().hash_password(b"not an account").map(|h| h.to_string()).unwrap_or_default()
             })
             .clone(),
     };
     let ok = tokio::task::spawn_blocking(move || {
-        PasswordHash::new(&stored).is_ok_and(|h| Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
+        Argon2::default().verify_password(password.as_bytes(), stored.as_str()).is_ok()
     })
     .await
     .map_err(|_| Error::Unavailable)?;
@@ -246,7 +241,7 @@ async fn verify(app: &App, password: String, stored: Option<String>) -> Result<b
 /// A new session for `account`: the token to give, its hash stored
 async fn new_session(db: &Client, account: i64, label: &str) -> Result<String, Error> {
     let mut raw = [0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut raw);
+    SysRng.try_fill_bytes(&mut raw).map_err(|_| Error::Unavailable)?;
     let token = URL_SAFE_NO_PAD.encode(raw);
     db.execute(
         "insert into sessions (token, account, label, expires) values ($1, $2, $3, now() + make_interval(days => $4))",
@@ -568,6 +563,17 @@ mod tests {
         assert!(limits.allow("in:b", 3, Duration::from_secs(60)));
         // A window that has passed starts again
         assert!(limits.allow("in:a", 3, Duration::ZERO));
+    }
+
+    /// Made by argon2 0.5.3, which hashed the first accounts' passwords
+    #[test]
+    fn passwords_hashed_by_the_older_argon2_still_open() {
+        let old = "$argon2id$v=19$m=19456,t=2,p=1$BwcHBwcHBwcHBwcHBwcHBw$83A5XRPcMB1ZpLKQ/0l1ZYTreWbv3evNw2tY0Aa71gs";
+        let check = |p: &str| Argon2::default().verify_password(p.as_bytes(), old).is_ok();
+        assert!(check("รหัสผ่าน long enough"));
+        assert!(!check("รหัสผ่าน long enougH"));
+        let new = Argon2::default().hash_password(b"long enough").unwrap().to_string();
+        assert_eq!(new.rsplitn(3, '$').last(), old.rsplitn(3, '$').last(), "same cost and version");
     }
 
     #[test]
