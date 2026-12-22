@@ -16,7 +16,8 @@ fi
 iptables -N DOCKER-USER 2>/dev/null || true
 iptables -F DOCKER-USER
 iptables -A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
-while read -r range; do
+# Cloudflare's list ends without a newline: read alone would drop its last range
+while read -r range || [ -n "$range" ]; do
   [ -n "$range" ] && iptables -A DOCKER-USER -i "$IFACE" -p tcp -m multiport --dports 80,443 -s "$range" -j RETURN
 done < "$LIST"
 iptables -A DOCKER-USER -i "$IFACE" -p tcp -m multiport --dports 80,443 -j DROP
