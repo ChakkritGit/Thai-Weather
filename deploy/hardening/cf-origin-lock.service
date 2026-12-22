@@ -7,7 +7,6 @@ PartOf=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/cf-origin-lock.sh
-RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target docker.service
