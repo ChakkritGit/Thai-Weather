@@ -481,6 +481,39 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
 - All ten other `apps-rust` services recreated on the new image, so Trivy sees them again. Rollback
   `apps-rust:rollback-20261222`, removed 12-29 by `cleanup-nginx-20261229`.
 
+### Libraries of every site moved to their newest versions (2026-12-22, Claude)
+
+- Owner: "เช็คอัปเดทไลบรารี่ในทุกเว็บให้เป็นเวอร์ชั่นใหม่ถ้าตัวไหนมีอัปเดทแล้วเปลี่ยนแปลงก็แก้". The 14-day rule held for everything
+  (npm 11 enforces it: `--min-release-age=14 --min-release-age-exclude=next ...`; crates and PyPI by a script that reads
+  publish dates). WebProfile 120684f, Spent-Cost db46c9e, Whiteboard 8e40d83, Drive-Music-Web e5d0fab, CalorieFlowWeb
+  8c9b582 + 4f233e0, here d030d4e, ffe40b5, 88c18ec, 59794e1.
+- What a new version changed and the fix: **music-metadata 13** renamed `common.albumartist` to `albumArtist` (a track with
+  only an album artist would have lost it; test added); **TypeScript 6** loads no ambient types by itself (`types` in the
+  weather web's tsconfig); **vitest 5** wants vite as a direct dependency where `legacy-peer-deps` is on; **web-push 4** is
+  ESM without a default export; **argon2 0.6** makes its own salt, **scrypt 0.12** takes the length from the buffer,
+  **hmac 0.13** needs `KeyInit`, `Nonce::from_slice` is gone. Tests open an argon2 0.5.3 hash, a PIN hashed by Node and
+  text/photos sealed by the old web app, so stored passwords, PINs and photos keep working.
+- motion 15, three 0.187, maplibre 6.21: same pictures as the old build in WebKit and Chromium (dialogs, black hole,
+  map). Start-up JavaScript: portfolio +7 KB gzipped (motion), Drive Music -5 KB, the others unchanged.
+- WebProfile pins `mysql2` 3.26.1 in `overrides` (only the Prisma CLI brings it; the advisory has no Prisma release yet).
+- **Held back, with the reason**: glisse 1.0.2 (+40 KB script and +10 KB styles gzipped on every page, and the dark bar
+  turns grey without its rim line: the owner's look would change); TypeScript 7 and ESLint 10 (typescript-eslint and
+  eslint-config-next's plugins do not take them); yrs 0.28 (needs a compiler newer than the pinned 1.90, and it holds the
+  Whiteboard's boards); reqwest 0.13 (would change the TLS library); serde 1.0.230 (a few hours short of 14 days; 1.0.229
+  is withdrawn, and the new release names only an attribute fix); @types/node 26 (the runtime is Node 24); Next 16.5.3, pillow (no fix out
+  for GHSA-rr9w-vmjp-9cg9, needs ImageMath, not called here).
+- Server side: new images compared first. The collector's three ranges equal; the forecast API's 34 answers equal, with
+  `/forecast` compared old against new both offline (a serve-only candidate has no air, pressure or UV data).
+  In service 18:19-18:22 Bangkok: 31 containers, run 20261222T0900Z kept, no forecast fetched, every site clean in WebKit
+  and Chromium.
+- **A mistake in the swap script, no harm done**: it listed the services by `docker ps --format '{{.Image}}'`, but once
+  `:local` moves to a new build the running containers show an image id, so the list was empty and `docker compose up -d
+  --no-deps` with no names recreated every changed service at once, the forecast API before its idle check (it was idle,
+  2.2 h into its run) and health/weather-web-api without rollout. Take names from `docker compose config --services`
+  and stop when the list is empty.
+- Way back: `:rollback-20261222` tags of all twelve images, removed by `cleanup-libs-20261229.timer` (a unit file).
+- Tonight's Doomsday removal was rehearsed on this code: script, tsc, 108 tests and build pass.
+
 ### Host patches, kernel 6.8.0-163 and a reboot (2026-12-22, Claude)
 
 - Owner: "อัปเดทหน่อย" (Dock showed 7 pending, all security), then approved the kernel and the reboot. First jq/libjq1
