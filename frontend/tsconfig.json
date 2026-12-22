@@ -21,6 +21,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "incremental": true,
+    "types": ["node", "geojson"],
     "plugins": [
       {
         "name": "next"
