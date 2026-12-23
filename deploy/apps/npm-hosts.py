@@ -96,8 +96,6 @@ HOSTS = [
     (["accounts.chakkritton.com"], "symos-accounts", 8080, "client_max_body_size 64k;\n"),  # SymOS accounts
 ]
 
-HTTP_TOP_EXTRA = "limit_req_zone $binary_remote_addr zone=beacon:10m rate=60r/m;\n"
-
 
 def req(url, body=None, token=None, method=None):
     r = urllib.request.Request("http://127.0.0.1:81/api" + url, data=json.dumps(body).encode() if body is not None else None,
@@ -108,13 +106,6 @@ def req(url, body=None, token=None, method=None):
     with urllib.request.urlopen(r, timeout=60) as resp:
         return json.loads(resp.read() or b"null")
 
-
-# the beacon's rate-limit zone lives at http level, next to the login zone
-top = subprocess.run(["docker", "exec", "nginx-proxy-manager", "cat", "/data/nginx/custom/http_top.conf"], capture_output=True, text=True).stdout
-if "zone=beacon" not in top:
-    subprocess.run(["docker", "exec", "-i", "nginx-proxy-manager", "sh", "-c", "cat >> /data/nginx/custom/http_top.conf"],
-                   input=("\n# analytics beacon (/_a): per visitor\n" + HTTP_TOP_EXTRA).encode(), check=True)
-    print("http_top: beacon zone added")
 
 tok = req("/tokens", {"identity": user, "secret": secret})["token"]
 certs = [c for c in req("/nginx/certificates", token=tok) if c.get("nice_name") == CERT_NAME]
