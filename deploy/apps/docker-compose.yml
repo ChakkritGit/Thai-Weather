@@ -82,6 +82,22 @@ services:
     volumes:
       - portfolio-3d-cache:/app/.next/cache
 
+  # The portfolio's earlier look, Gallery (branch gallery), on the same database: portfolio-look.sh builds it and says which
+  # of the two chakkritton.com shows. The profile keeps a plain `up` from starting it.
+  portfolio-gallery:
+    <<: *next
+    profiles: [look]
+    image: apps-portfolio-gallery:local
+    pull_policy: never
+    env_file: ${ENVS:-/opt/apps/env}/portfolio.env
+    networks:
+      proxy:
+        aliases: [apps-portfolio-gallery]
+      apps:
+        aliases: [apps-portfolio-gallery]
+    volumes:
+      - portfolio-gallery-cache:/app/.next/cache
+
   expenses:
     <<: *next
     image: apps-expenses:local
@@ -566,6 +582,7 @@ volumes:
   symos-accounts-db:
   portfolio-cache:
   portfolio-3d-cache:
+  portfolio-gallery-cache:
   expenses-cache:
   whiteboard-cache:
   drive-music-cache:
