@@ -18,12 +18,36 @@ const div = (cls, text) => {
   return d;
 };
 
+const colours = new Map();
 /** "var(--s1)" → the current theme's colour (SVG attributes cannot hold CSS variables) */
-const resolve = (c) => (c.startsWith('var(') ? getComputedStyle(document.documentElement).getPropertyValue(c.slice(4, -1)).trim() || c : c);
-const live = new Set(); // rendered charts, redrawn when the OS switches light / dark
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => live.forEach((r) => r()));
+const resolve = (c) => {
+  if (!c.startsWith('var(')) return c;
+  if (!colours.has(c)) colours.set(c, getComputedStyle(document.documentElement).getPropertyValue(c.slice(4, -1)).trim() || c);
+  return colours.get(c);
+};
+const live = new Set(); // the charts of the page, drawn again when the OS switches light / dark
+const recolour = () => { colours.clear(); live.forEach((change) => change()); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolour);
 // … or when the theme is picked in Dock (i18n.js setTheme)
-window.addEventListener('dock-theme', () => live.forEach((r) => r()));
+window.addEventListener('dock-theme', recolour);
+
+// Charts take turns: only those on or near the screen are drawn, and no more a frame than fits in SLICE. The overview
+// has 75, two of them on the screen: drawing them all at once held every visit to it still for 0.2 to 1.7 s.
+const SLICE = 6; // ms
+const waiting = new Set();
+let turn = 0;
+function drawWaiting() {
+  turn = 0;
+  const end = performance.now() + SLICE;
+  for (const draw of waiting) {
+    waiting.delete(draw);
+    draw();
+    if (performance.now() >= end) break;
+  }
+  if (waiting.size) turn = requestAnimationFrame(drawWaiting);
+}
+const told = new WeakMap(); // a plot → what hears that it came near the screen, or left it
+const near = new IntersectionObserver((entries) => { for (const e of entries) told.get(e.target)?.(e.isIntersecting); }, { rootMargin: '600px 0px' });
 
 /** 0, 25, 50 … – clean tick steps (1 / 2 / 2.5 / 5 × 10^k) */
 export function niceTicks(max, count = 4) {
@@ -104,7 +128,29 @@ function bin(times, series, max, step) {
 }
 
 /**
- * chart(host, opts) → { update(opts) }
+ * The samples worth drawing where there are more than `most`: of each stretch the lowest and the highest, so no peak
+ * is lost, and both ends. A stretch without any sample keeps one, as the gap it is.
+ */
+function pick(n, most, value) {
+  const k = Math.ceil((2 * n) / most);
+  if (k <= 2) return Array.from({ length: n }, (_, i) => i);
+  const out = new Set([0]);
+  for (let i = 0; i < n; i += k) {
+    let [lo, hi] = [-1, -1];
+    for (let j = i; j < Math.min(n, i + k); j++) {
+      const v = value(j);
+      if (v === null) continue;
+      if (lo < 0 || v < value(lo)) lo = j;
+      if (hi < 0 || v > value(hi)) hi = j;
+    }
+    if (lo < 0) out.add(i);
+    else out.add(Math.min(lo, hi)).add(Math.max(lo, hi));
+  }
+  return [...out.add(n - 1)];
+}
+
+/**
+ * chart(host, opts) → { update(opts), destroy() }
  * opts: { times: unix s[], series: [{ name, color, values: (number|null)[] }], kind: 'line'|'area'|'stack'|'columns',
  *         format: v => string, max?: number, ref?: { value, label }, height?: number, compact?: boolean, label: string,
  *         step?: seconds per bucket (time domain and tooltip) }
@@ -127,12 +173,44 @@ export function chart(host, initial) {
   let svg = null;
   let geo = null;
   let index = -1;
+  let width = 0;
+  let close = false; // on the screen or near it
+  let stale = true; // its figures, width or colours are not those it was drawn with
+  const tall = () => opts.height ?? (opts.compact ? 72 : 180);
+
+  /** what stands round the plot, at once: a card has its full height before its chart's turn comes */
+  function frame() {
+    const { compact, series, kind, format } = opts;
+    plot.style.minHeight = `${tall()}px`;
+    if (compact) return;
+    legend.replaceChildren();
+    if (series.length > 1) {
+      for (const ser of series) {
+        const item = div('legend-item');
+        const key = document.createElement('span');
+        key.className = kind === 'line' ? 'key key-line' : 'key key-box';
+        key.style.background = resolve(ser.color);
+        // counters (requests, bytes per bucket) show the range total, gauges the latest value
+        const latest = opts.legend === 'sum'
+          ? ser.values.reduce((a, b) => a + (b ?? 0), 0)
+          : ser.values.findLast((v) => v !== null && v !== undefined);
+        const name = document.createElement('span');
+        name.textContent = ser.name;
+        const val = document.createElement('b');
+        val.textContent = latest === undefined ? '–' : format(latest);
+        item.append(key, name, val);
+        legend.append(item);
+      }
+      if (!legend.isConnected) wrap.append(legend);
+    }
+    if (!details.isConnected) wrap.append(details);
+  }
 
   function render() {
     const o = opts;
     const compact = !!o.compact;
-    const W = Math.max(120, plot.clientWidth || host.clientWidth || 300);
-    const H = o.height ?? (compact ? 72 : 180);
+    const W = Math.max(120, width);
+    const H = tall();
     const depth = compact ? [5, 4] : [9, 7];
     const m = compact ? { l: 0, r: 6, t: 9, b: 2 } : { l: 46, r: 14, t: 14, b: 24 };
     let { times } = o;
@@ -223,10 +301,13 @@ export function chart(host, initial) {
       s.append(g);
     };
     const side = (px, y0, y1, [dx, dy]) => el('path', { d: `M${px},${y0}V${y1}l${dx},${-dy}V${y0 - dy}Z`, class: 'side' });
+    const most = pw / 2; // two px a sample: closer ones cannot be told apart, only cost time
+    // blocks that stand on each other share their samples, or slivers would show between them
+    const shared = o.kind === 'stack' ? pick(n, most, (i) => tops.reduce((a, col) => (col[i] === null ? a : Math.max(a ?? 0, col[i])), null)) : null;
     /** the stretches without a gap, as [x, top, base] */
     const runs = (si) => {
       const out = [[]];
-      for (let i = 0; i < n; i++) {
+      for (const i of shared ?? pick(n, most, (j) => tops[si][j])) {
         if (tops[si][i] === null) out.push([]);
         else out[out.length - 1].push([pointX(i), y(tops[si][i]), y(bases[si][i])]);
       }
@@ -278,58 +359,41 @@ export function chart(host, initial) {
     else plot.prepend(s);
     svg = s;
 
-    // legend (>= 2 series)
-    legend.replaceChildren();
-    if (series.length > 1 && !compact) {
-      for (const ser of series) {
-        const item = div('legend-item');
-        const key = document.createElement('span');
-        key.className = o.kind === 'line' ? 'key key-line' : 'key key-box';
-        key.style.background = ser.color;
-        // counters (requests, bytes per bucket) show the range total, gauges the latest value
-        const latest = o.legend === 'sum'
-          ? o.series.find((x) => x.name === ser.name).values.reduce((a, b) => a + (b ?? 0), 0)
-          : [...ser.values].reverse().find((v) => v !== null && v !== undefined);
-        const name = document.createElement('span');
-        name.textContent = ser.name;
-        const val = document.createElement('b');
-        val.textContent = latest === undefined ? '–' : o.format(latest);
-        item.append(key, name, val);
-        legend.append(item);
-      }
-      if (!legend.isConnected) wrap.append(legend);
-    }
-    // table view
-    if (!compact) {
-      const table = document.createElement('table');
-      const head = document.createElement('tr');
-      for (const h of [tx('เวลา'), ...series.map((s2) => s2.name)]) {
-        const th = document.createElement('th');
-        th.textContent = h;
-        head.append(th);
-      }
-      table.append(head);
-      const rows = Math.min(24, n);
-      for (let r = 0; r < rows; r++) {
-        const i = Math.round(((n - 1) * r) / Math.max(1, rows - 1));
-        const tr = document.createElement('tr');
-        const td0 = document.createElement('td');
-        td0.textContent = fullTime.format(new Date(times[i] * 1000));
-        tr.append(td0);
-        for (const ser of series) {
-          const td = document.createElement('td');
-          const v = ser.values[i];
-          td.textContent = v === null || v === undefined ? '–' : o.format(v);
-          tr.append(td);
-        }
-        table.append(tr);
-      }
-      details.querySelector('table')?.remove();
-      details.append(table);
-      if (!details.isConnected) wrap.append(details);
-    }
+    if (details.open) tabulate();
     if (index >= 0) show(Math.min(index, n - 1));
   }
+
+  /** the table view, written when it is opened */
+  function tabulate() {
+    if (!geo) return;
+    const { times, series, n } = geo;
+    const table = document.createElement('table');
+    const head = document.createElement('tr');
+    for (const h of [tx('เวลา'), ...series.map((ser) => ser.name)]) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      head.append(th);
+    }
+    table.append(head);
+    const rows = Math.min(24, n);
+    for (let r = 0; r < rows; r++) {
+      const i = Math.round(((n - 1) * r) / Math.max(1, rows - 1));
+      const tr = document.createElement('tr');
+      const td0 = document.createElement('td');
+      td0.textContent = fullTime.format(new Date(times[i] * 1000));
+      tr.append(td0);
+      for (const ser of series) {
+        const td = document.createElement('td');
+        const v = ser.values[i];
+        td.textContent = v === null || v === undefined ? '–' : opts.format(v);
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    details.querySelector('table')?.remove();
+    details.append(table);
+  }
+  details.addEventListener('toggle', () => details.open && tabulate());
 
   function show(i) {
     if (!geo || geo.n === 0) return;
@@ -395,22 +459,36 @@ export function chart(host, initial) {
       show(Math.max(0, Math.min(geo.n - 1, base + (e.key === 'ArrowLeft' ? -1 : 1))));
     } else if (e.key === 'Escape') hide();
   });
-  let lastW = 0;
-  const ro = new ResizeObserver(() => {
-    const w = Math.round(plot.clientWidth);
-    if (w && w !== lastW) { lastW = w; render(); }
+  const draw = () => { stale = false; render(); };
+  const ask = () => {
+    if (!stale || !close || !width) return;
+    waiting.add(draw);
+    turn ||= requestAnimationFrame(drawWaiting);
+  };
+  const change = () => { stale = true; frame(); ask(); };
+  // the observers say how wide it is and whether it is near, without asking for a layout in the middle of a page's build
+  const ro = new ResizeObserver(([e]) => {
+    const w = Math.round(e.contentRect.width);
+    if (w === width) return;
+    width = w;
+    stale = true;
+    ask();
   });
   ro.observe(plot);
-  live.add(render);
-  render();
+  told.set(plot, (is) => { close = is; ask(); });
+  near.observe(plot);
+  live.add(change);
+  frame();
   return {
     update(next) {
       opts = { ...opts, ...next };
-      render();
+      change();
     },
     destroy() {
       ro.disconnect();
-      live.delete(render);
+      near.unobserve(plot);
+      waiting.delete(draw);
+      live.delete(change);
     },
   };
 }

@@ -22,9 +22,13 @@ let timer = 0;
 let viewToken = 0; // increases on every navigation; async work for an old view is dropped
 let charts = []; // charts of the current view (destroyed on navigation)
 let leaving = []; // the current view's listeners on window/document, removed when another view (or sign-in) replaces it
-/** Ends the current view: its timer, charts and listeners. Returns the new view's token. */
+const newVisit = () => ({ asked: new Set(), old: false, gone: new AbortController() });
+let visit = newVisit(); // what the current view has asked (see `ask`)
+/** Ends the current view: its timer, charts, listeners and open questions. Returns the new view's token. */
 function stopView() {
   clearInterval(timer);
+  visit.gone.abort();
+  visit = newVisit();
   charts.forEach((c) => c.destroy());
   charts = [];
   for (const off of leaving.splice(0)) off();
@@ -148,13 +152,15 @@ function toast(text) {
 // ------------------------------------------------------------------ API
 class AuthError extends Error {}
 
-async function api(path, { method = 'GET', body, raw = false } = {}) {
+async function api(path, { method = 'GET', body, raw = false, signal } = {}) {
   const token = localStorage.getItem(TOKEN_KEY);
   const res = await fetch(`/api${path}`, {
     method,
+    signal,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (method !== 'GET') answers.clear(); // it may have changed any of them
   if (res.status === 401) {
     localStorage.removeItem(TOKEN_KEY);
     throw new AuthError('unauthorised');
@@ -171,7 +177,34 @@ async function api(path, { method = 'GET', body, raw = false } = {}) {
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
-const docker = (path, opts) => api(`/endpoints/${envId}/docker${path}`, opts);
+const docker = (path, opts) => api(`/endpoints/${envId}/docker${path}`, { signal: opts?.method ? undefined : visit.gone.signal, ...opts });
+
+// A page opened again shows at once what it showed last time, not its placeholders. Only a view's first question is
+// answered so, a refresh always goes to the server; `first` asks anew right away when what was shown was old.
+const RECENT_MS = 8000; // shorter than any page's own refresh
+const answers = new Map(); // question → { at, value }
+async function ask(question, get) {
+  const last = answers.get(question);
+  const again = visit.asked.has(question);
+  visit.asked.add(question);
+  if (last && !again) {
+    if (Date.now() - last.at > RECENT_MS) visit.old = true;
+    return last.value;
+  }
+  const value = await get();
+  if (value) answers.set(question, { at: Date.now(), value });
+  return value;
+}
+const askApi = (path) => ask(path, () => api(path, { signal: visit.gone.signal }));
+const askDocker = (path) => ask(`docker ${path}`, () => docker(path));
+/** a page's first figures: last time's, and then new ones if those were old */
+async function first(load) {
+  const mine = visit;
+  await load();
+  if (mine !== visit || !mine.old) return;
+  mine.old = false;
+  await load();
+}
 
 async function ensureEnv() {
   if (envId !== null) return envId;
@@ -369,10 +402,11 @@ const sample = (id) =>
   docker(`/containers/${id}/stats?stream=false&one-shot=true`).then((s) => usage(id, s)).catch(() => null);
 /** a fresh reading; takes a second sample 1 s later when there is no earlier one to compare with */
 async function stats(id) {
-  const first = await sample(id);
-  if (!first || Number.isFinite(first.cpu)) return first;
+  const { signal } = visit.gone;
+  const one = await sample(id);
+  if (!one || Number.isFinite(one.cpu)) return one;
   await new Promise((r) => setTimeout(r, 1000));
-  return (await sample(id)) ?? first;
+  return signal.aborted ? null : (await sample(id)) ?? one;
 }
 
 // ------------------------------------------------------------------ layout
@@ -516,6 +550,7 @@ function loginView(message = '') {
   // the page underneath stops first: its refresh timer would hit 401 every few seconds and redraw this form, wiping
   // what was typed (signing out of the overview, whose hash does not change, or a session that ran out on any page)
   stopView();
+  answers.clear();
   const err = h('p', { class: 'error', role: 'alert' }, message);
   const user = h('input', { class: 'field', name: 'username', autocomplete: 'username', placeholder: tx('ชื่อผู้ใช้'), required: true, autocapitalize: 'none' });
   const pass = h('input', { class: 'field', name: 'password', type: 'password', autocomplete: 'current-password', placeholder: tx('รหัสผ่าน'), required: true });
@@ -632,7 +667,7 @@ async function containersView(token) {
     F.ticks.replaceChildren(...Array.from({ length: 60 }, (_, i) => h('i', { style: `height:${Math.max(7, ((past[i + past.length - 60] ?? 0) / top) * 100).toFixed(0)}%` })));
   }
   const load = async () => {
-    const [list, info] = await Promise.all([docker('/containers/json?all=1'), docker('/info')]);
+    const [list, info] = await Promise.all([askDocker('/containers/json?all=1'), askDocker('/info')]);
     if (token !== viewToken) return;
     clearSkel(body); clearSkel(meta);
     refreshStarts(list, (id) => {
@@ -693,7 +728,7 @@ async function containersView(token) {
     drawStage();
     // usage per running container (one-shot samples, in parallel); the old numbers stay until the new ones arrive
     await Promise.all(running.map(async (c) => {
-      const u = await stats(c.Id);
+      const u = await ask(`stats ${c.Id}`, () => (visit.old ? null : stats(c.Id))); // old: `first` is about to ask
       const r = rows.get(c.Id);
       if (token !== viewToken || !u || !r) return;
       r.use = u;
@@ -725,7 +760,7 @@ async function containersView(token) {
     const { cpu_user: user = [], cpu_system: system = [] } = mx.host ?? {};
     mkChart(hourCard, { times: mx.times, step: mx.step, kind: 'area', height: 150, label: tx('CPU ทั้งเครื่อง'), format: (v) => fmtPct(v), series: [{ name: 'CPU', color: 'var(--lit)', values: user.map((v, i) => (v === null ? null : v + (system[i] ?? 0))) }] });
   }).catch(() => {}); // extra: the page works without it
-  await load();
+  await first(load);
   if (token !== viewToken) return; // navigated away while loading: do not start a timer for an old view
   timer = setInterval(() => document.visibilityState === 'visible' && load().catch(handleError), LIST_REFRESH_MS);
 }
@@ -878,7 +913,7 @@ async function containerView(token, id) {
       logsEl),
     h('section', { class: 'group' }, h('h2', { class: 'group-title' }, tx('ข้อมูล')), info),
     tabs('#/containers'));
-  await Promise.all([loadStats(), loadLogs(), loadHistory()]);
+  await first(() => Promise.all([loadStats(), loadLogs(), loadHistory()]));
   if (token !== viewToken) return; // navigated away while loading
   let n = 0;
   timer = setInterval(() => {
@@ -917,7 +952,7 @@ async function imagesView(token) {
   const body = h('div', {}, skelRows(8));
   const meta = h('p', { class: 'meta' }, bone('34%', 13, 'skel'));
   const load = async () => {
-    const [df, bases] = await Promise.all([docker('/system/df'), loadBuildBases()]);
+    const [df, bases] = await Promise.all([askDocker('/system/df'), loadBuildBases()]);
     if (token !== viewToken) return;
     const images = [...(df.Images ?? [])].sort((a, b) => b.Size - a.Size);
     const total = images.reduce((s, i) => s + i.Size, 0);
@@ -942,14 +977,14 @@ async function imagesView(token) {
       : h('p', { class: 'empty' }, tx('ไม่มีอิมเมจ'))));
   };
   shell(topBar(tx('อิมเมจและวอลุ่ม'), { onRefresh: load }), storageSeg('#/images'), meta, body, tabs('#/images'));
-  await load();
+  await first(load);
 }
 
 async function volumesView(token) {
   const body = h('div', {}, skelRows(6));
   const meta = h('p', { class: 'meta' }, bone('34%', 13, 'skel'));
   const load = async () => {
-    const df = await docker('/system/df');
+    const df = await askDocker('/system/df');
     if (token !== viewToken) return;
     const vols = [...(df.Volumes ?? [])].sort((a, b) => (b.UsageData?.Size ?? 0) - (a.UsageData?.Size ?? 0));
     const total = vols.reduce((s, v) => s + Math.max(0, v.UsageData?.Size ?? 0), 0);
@@ -966,12 +1001,12 @@ async function volumesView(token) {
       : h('p', { class: 'empty' }, tx('ไม่มีวอลุ่ม'))));
   };
   shell(topBar(tx('อิมเมจและวอลุ่ม'), { onRefresh: load }), storageSeg('#/volumes'), meta, body, tabs('#/images'));
-  await load();
+  await first(load);
 }
 
 
 // ------------------------------------------------------------------ overview (host, proxy traffic, containers)
-const metrics = (range) => api(`/metrics?range=${range}`);
+const metrics = (range) => askApi(`/metrics?range=${range}`);
 const RANGES = [['1h', tx('1 ชม.'), 10_000], ['24h', tx('24 ชม.'), 60_000], ['7d', tx('7 วัน'), 300_000]];
 const fmtRate = (b, short) => (Number.isFinite(b) ? `${fmtBytes(b)}${short ? '' : '/s'}` : '–');
 const fmtNum = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString(LOCALE) : '–');
@@ -1123,12 +1158,10 @@ async function overviewView(token) {
   const C = {}; // chart handles, created on first data
   const ctrCards = new Map();
   const load = async () => {
-    body.classList.add('loading');
     // the security cards are extra: an error there (or an older collector) must not break the overview
-    const sec = api('/security').catch(() => null);
-    const [mx, list] = await Promise.all([metrics(overviewRange), docker('/containers/json?all=1')]);
+    const sec = askApi('/security').catch(() => null);
+    const [mx, list] = await Promise.all([metrics(overviewRange), askDocker('/containers/json?all=1')]);
     if (token !== viewToken) return;
-    body.classList.remove('loading');
     clearSkel(body);
     const { times, step, host: hs, snapshot: sn } = mx;
     sec.then((s) => {
@@ -1321,7 +1354,7 @@ async function overviewView(token) {
       ctrCards.delete(id);
     }
   };
-  await load();
+  await first(load);
   if (token !== viewToken) return;
   const every = RANGES.find(([r]) => r === overviewRange)[2];
   timer = setInterval(() => document.visibilityState === 'visible' && load().catch(handleError), every);
@@ -1429,7 +1462,7 @@ async function securityView(token, cat) {
   let mine = []; // this page's charts, rebuilt on refresh
 
   const load = async () => {
-    const s = await api('/security');
+    const s = await askApi('/security');
     if (token !== viewToken) return;
     mine.forEach((c) => c.destroy());
     charts = charts.filter((c) => !mine.includes(c));
@@ -1442,7 +1475,7 @@ async function securityView(token, cat) {
     // the views return arrays with null for parts not shown; replaceChildren would print those as "null"
     body.replaceChildren(...(meta ? [srHeading(tx('ภาพรวม')), secCategory(s, cat, chartIn)] : secMain(s, load)).flat().filter((c) => c != null && c !== false));
   };
-  await load();
+  await first(load);
   if (token !== viewToken || meta) return;
   timer = setInterval(() => document.visibilityState === 'visible' && load().catch(handleError), 30_000);
 }
@@ -1670,10 +1703,8 @@ async function webView(token) {
   let views = null;
 
   const load = async () => {
-    body.classList.add('loading');
-    const st = await api(`/analytics?days=${webDays}${webHost ? `&host=${encodeURIComponent(webHost)}` : ''}`);
+    const st = await askApi(`/analytics?days=${webDays}${webHost ? `&host=${encodeURIComponent(webHost)}` : ''}`);
     if (token !== viewToken) return;
-    body.classList.remove('loading');
     clearSkel(body);
     sites.replaceChildren(...[['', tx('ทุกเว็บ')], ...st.hosts.map((hn) => [hn, siteName(hn)])].map(([hn, label]) => h('button', {
       type: 'button', 'aria-pressed': hn === (st.host ?? '') ? 'true' : 'false',
@@ -1733,7 +1764,7 @@ async function webView(token) {
       table(tx('เบราว์เซอร์'), null, tx('เบราว์เซอร์'), st.browsers),
     ]);
   };
-  await load();
+  await first(load);
   if (token !== viewToken) return;
   timer = setInterval(() => document.visibilityState === 'visible' && load().catch(handleError), 60_000);
 }
@@ -2114,6 +2145,7 @@ async function logout() {
 }
 
 function handleError(e) {
+  if (e.name === 'AbortError') return; // its page was left
   if (e instanceof AuthError) return loginView(tx('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'));
   toast(tx('ผิดพลาด: {0}', e.message));
 }
@@ -2138,7 +2170,7 @@ async function route() {
     else if (hash === '#/chat') await chatView(token);
     else if (hash === '#/cyber') {
       await cyberView(token, {
-        h, api, shell, topBar, tabs, handleError, card, tile, fmtNum, countryName, skelTiles, skelCard,
+        h, api: askApi, first, shell, topBar, tabs, handleError, card, tile, fmtNum, countryName, skelTiles, skelCard,
         isCurrent: (t) => t === viewToken, reload: route,
         every: (fn, ms) => { timer = setInterval(() => document.visibilityState === 'visible' && fn(), ms); },
       });

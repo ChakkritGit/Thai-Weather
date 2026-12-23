@@ -158,7 +158,7 @@ function createMap(m, label) {
 }
 
 export async function cyberView(token, d) {
-  const { h, api, shell, topBar, tabs, handleError, card, tile, fmtNum, countryName, isCurrent, every, reload } = d;
+  const { h, api, first, shell, topBar, tabs, handleError, card, tile, fmtNum, countryName, isCurrent, every, reload } = d;
   const name = (r) => countryName(r.cc) === r.cc ? r.name : countryName(r.cc);
   const label = (r) => `${name(r)}: ${fmtNum(r.total)}`;
   const kindLabel = { ssh: tx('SSH'), scan: tx('สแกนพอร์ต'), web: tx('บอทเว็บ') };
@@ -287,7 +287,7 @@ export async function cyberView(token, d) {
   }
 
   try {
-    await load();
+    await first(load);
   } catch (e) {
     handleError(e);
     return;
