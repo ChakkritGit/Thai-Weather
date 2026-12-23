@@ -523,6 +523,8 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
 - Way back: `:rollback-20261222` tags of all twelve images, removed by `cleanup-libs-20261229.timer` (a unit file).
 - Portfolio Doomsday theme removed on schedule (WebProfile c88047f, live 2026-12-23 00:11) and checked on the live site:
   no trace in pages, scripts or styles, the opening is the owner's name again. Reverting that commit brings it back.
+- Portfolio Christmas snow piles up along the foot of the home intro (WebProfile fc1ca81, `src/lib/snow-pile.ts`, live
+  2026-12-23 07:35): 2px grains, 16px at most, starts over on each visit to the page; the festival switch turns it off.
 
 ### Host patches, kernel 6.8.0-163 and a reboot (2026-12-22, Claude)
 
