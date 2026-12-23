@@ -35,16 +35,16 @@
     ]
   },
   {
-    "ref": "node:24.22.3-alpine3.24",
-    "digest": "sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5",
+    "ref": "node:24.24.0-alpine3.24",
+    "digest": "sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0",
     "files": [
       "deploy/apps/next.Dockerfile",
       "frontend/Dockerfile"
     ]
   },
   {
-    "ref": "oven/bun:1.4.2-alpine",
-    "digest": "sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f",
+    "ref": "oven/bun:1.4.5-alpine",
+    "digest": "sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b",
     "files": [
       "deploy/apps/next.Dockerfile",
       "frontend/Dockerfile"

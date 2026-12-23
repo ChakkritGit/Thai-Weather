@@ -3,7 +3,7 @@
 #   docker build -f next.Dockerfile --build-context app=<repo checkout> --secret id=env,src=<app>.env .
 # The env file is mounted only while `next build` runs (NEXT_PUBLIC_* values are inlined into the bundle);
 # it is never copied into an image layer. At runtime the same file comes in through env_file.
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS build
 WORKDIR /app
 COPY --from=app . .
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
@@ -22,7 +22,7 @@ RUN --mount=type=secret,id=env,target=/app/.env.production \
  && rm -f .next/standalone/.env* \
  && mkdir -p public
 
-FROM oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f AS bun
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
 LABEL com.chakkrit.stack="next-bun-rust"
 # sharp's libvips loads fontconfig, which logs "Cannot load default config file" at every start without one
 ARG FONTS_CONF="<?xml version='1.0'?><fontconfig><dir>/usr/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>"
@@ -30,7 +30,7 @@ ARG FONTS_CONF="<?xml version='1.0'?><fontconfig><dir>/usr/share/fonts</dir><cac
 # musl do not wait for the next base image (owner, 2026-10-25, after the first image scan). Bump
 # ALPINE_UPDATES when a scan reports a new Alpine fix: the cached upgrade layer otherwise keeps the old
 # packages (2026-11-18: all five Next images still had zlib 1.3.2-r1 after 1.4-r0 shipped).
-ARG ALPINE_UPDATES=2026-12-18
+ARG ALPINE_UPDATES=2026-12-24
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache \
  && mkdir -p /etc/fonts && printf '%s\n' "$FONTS_CONF" > /etc/fonts/fonts.conf
 WORKDIR /app
@@ -46,10 +46,10 @@ EXPOSE 3000
 CMD ["bun", "server.js"]
 
 # Retain an explicit Node target for runtime comparisons and recovery.
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS node
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS node
 # sharp's libvips loads fontconfig, which logs "Cannot load default config file" at every start without one
 ARG FONTS_CONF="<?xml version='1.0'?><fontconfig><dir>/usr/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>"
-ARG ALPINE_UPDATES=2026-12-18
+ARG ALPINE_UPDATES=2026-12-24
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache \
  && mkdir -p /etc/fonts && printf '%s\n' "$FONTS_CONF" > /etc/fonts/fonts.conf
 WORKDIR /app

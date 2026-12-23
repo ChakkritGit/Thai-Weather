@@ -1,5 +1,5 @@
 # Next.js web app (standalone output)
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -9,14 +9,14 @@ ARG THWX_API_URL=http://api:8000
 ENV THWX_API_URL=$THWX_API_URL NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
 LABEL org.opencontainers.image.source="https://github.com/ChakkritGit/Thai-Weather" \
       org.opencontainers.image.description="Thai Weather HD – Next.js web app" \
       com.chakkrit.stack="next-bun-rust"
 # Alpine's stable branch only takes security and bug fixes; apply them at build time so OpenSSL, zlib and
 # musl do not wait for the next base image (owner, 2026-10-25, after the first image scan). Bump
 # ALPINE_UPDATES when a scan reports a new Alpine fix, so the cached upgrade layer runs again.
-ARG ALPINE_UPDATES=2026-12-18
+ARG ALPINE_UPDATES=2026-12-24
 RUN echo "Alpine updates as of $ALPINE_UPDATES" && apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
