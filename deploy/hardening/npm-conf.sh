@@ -65,9 +65,9 @@ CONF
   codes -H "$site" -H 'CF-Connecting-IP: 203.0.113.1' 'http://localhost/page?[1-2000]' > "$T/flood" &
   is "a second visitor during a flood" "$(codes -H "$site" -H 'CF-Connecting-IP: 203.0.113.2' 'http://localhost/page?[1-200]')" "200 x200"
   wait $!
-  is "one visitor's 2000 pages at once" "$(cat "$T/flood")" "200 x3??, 429 x16??"
+  is "one visitor's 2000 pages at once" "$(cat "$T/flood")" "200 x5??, 429 x14??"
   is "one visitor's 2000 scripts" "$(codes -H "$site" -H 'CF-Connecting-IP: 203.0.113.3' 'http://localhost/_next/static/x?[1-2000]')" "404 x2000"
-  is "a way round by .." "$(codes --path-as-is -H "$site" -H 'CF-Connecting-IP: 203.0.113.4' 'http://localhost/_next/static/../../page?[1-2000]')" "200 x3??, 429 x16??"
+  is "a way round by .." "$(codes --path-as-is -H "$site" -H 'CF-Connecting-IP: 203.0.113.4' 'http://localhost/_next/static/../../page?[1-2000]')" "200 x5??, 429 x14??"
   is "another site, 2000 pages" "$(codes -H 'Host: docker.chakkritton.com' -H 'CF-Connecting-IP: 203.0.113.1' 'http://localhost/page?[1-2000]')" "200 x2000"
   docker rm -f $N-old >/dev/null
   sleep 2

@@ -423,10 +423,11 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   answered during one. On the Mac: `Projects/WebProfile` is Desk, `Projects/WebProfile-gallery` a worktree of Gallery.
 - **nginx, for all sites** (12-23, both approved by the owner): `deploy/hardening/npm-conf.sh apply` tries
   `npm-http_top.conf` and `npm-server_proxy.conf` on an nginx of its own and then puts them in the live one. One visitor
-  of chakkritton.com gets 20 requests a second with 300 in hand, then 429; `/_next/static` and `/desk-set` are not
-  counted, no other site is limited. Replayed on 30 days of its log (5,377 visitors) it refuses six, all one kind of bot.
-  While a rollout runs two versions, a 404 is asked again of the other container: half of the requests for a file that
-  only one version has came back 404 before.
+  of chakkritton.com gets 20 requests a second with 500 in hand, then 429; `/_next/static` and `/desk-set` are not
+  counted, no other site is limited. In 30 days of its log (5,377 visitors) the most a person's browser had asked for at
+  once was 179. A test that opens many live pages at once is refused too. While a rollout runs two versions, a 404 is asked
+  again of the other container: half of the requests for a file that only one version has came back 404 before; in the
+  rollout of 1da86f7, one of 274 (nginx's workers learn of the new container within 10 s, not together).
 - **What Desk is**: a completely new design, the site as the owner's desk. The home page is one 3D desk whose camera
   moves with the scroll (three.js, all models from code, `components/desk/`); without WebGL (the owner's iPhone in Lockdown Mode) pictures of the same desk go
   with the scroll, each bent towards the next (`film.ts`, a worker decodes them; `public/desk/`, made by
