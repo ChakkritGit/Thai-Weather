@@ -1006,7 +1006,7 @@ async function volumesView(token) {
 
 
 // ------------------------------------------------------------------ overview (host, proxy traffic, containers)
-const metrics = (range) => askApi(`/metrics?range=${range}`);
+const metrics = (range) => askApi(`/metrics?range=${range}&for=dock`);
 const RANGES = [['1h', tx('1 ชม.'), 10_000], ['24h', tx('24 ชม.'), 60_000], ['7d', tx('7 วัน'), 300_000]];
 const fmtRate = (b, short) => (Number.isFinite(b) ? `${fmtBytes(b)}${short ? '' : '/s'}` : '–');
 const fmtNum = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString(LOCALE) : '–');

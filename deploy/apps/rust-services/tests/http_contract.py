@@ -110,6 +110,16 @@ class Contract(unittest.TestCase):
         )
         self.assertEqual(data["range"], "7d")
         self.assertEqual(self.request(port, "/metrics/")[0], 200)
+        whole = data["containers"]
+        data = json.loads(
+            gzip.decompress(self.request(port, "/metrics?range=7d&for=dock")[2])
+        )
+        self.assertLessEqual(data["containers"].keys(), whole.keys())
+        for name, fields in data["containers"].items():
+            self.assertEqual(fields["cpu"], whole[name]["cpu"])
+            self.assertLessEqual(fields.keys(), {"cpu", "mem", "rx", "wr"})
+            for now in ("rx", "wr"):
+                self.assertEqual(len(fields.get(now, [None])), 1)
         for path in ["/metrics?range=", "/metrics?range=invalid"]:
             code, headers, body = self.request(port, path)
             self.assertEqual((code, body), (400, b"bad range"))

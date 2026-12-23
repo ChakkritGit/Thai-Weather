@@ -63,6 +63,24 @@ pub struct Collector {
     pub started: f64,
     prev: Option<Sample>,
 }
+/// What Dock draws of a container: its CPU and memory over the range, and what it receives and writes now. One without
+/// a sample in the last hour is left out: rollouts replace several a day, and those of a week were most of its answer
+/// (8.5 MB, 0.9 MB without them).
+fn drawn(mut columns: Columns, hour: usize) -> Option<Columns> {
+    columns
+        .values()
+        .any(|c| c.iter().rev().take(hour).any(Option::is_some))
+        .then_some(())?;
+    columns.retain(|field, _| matches!(field.as_str(), "cpu" | "mem" | "rx" | "wr"));
+    for (field, column) in &mut columns {
+        match field.as_str() {
+            "mem" => column.iter_mut().flatten().for_each(|v| *v = v.round()),
+            "rx" | "wr" => *column = vec![column.iter().rev().copied().flatten().next()],
+            _ => {}
+        }
+    }
+    Some(columns)
+}
 impl Collector {
     pub fn load(paths: Paths, now: f64) -> Self {
         let mut out = Self {
@@ -183,8 +201,23 @@ impl Collector {
         self.hist.prune(now);
         Ok(())
     }
-    pub fn gzip_payload(&self, range: &str, now: f64) -> std::io::Result<Vec<u8>> {
-        write_gzip(Vec::new(), &self.payload(range, now)?)
+    /// `drawn`: only what Dock's pages draw (see [`drawn`])
+    pub fn gzip_payload(
+        &self,
+        range: &str,
+        now: f64,
+        only_drawn: bool,
+    ) -> std::io::Result<Vec<u8>> {
+        let mut payload = self.payload(range, now)?;
+        if only_drawn {
+            let hour = (3600 / payload.step).max(1) as usize;
+            payload.containers = payload
+                .containers
+                .into_iter()
+                .filter_map(|(id, columns)| Some((id, drawn(columns, hour)?)))
+                .collect();
+        }
+        write_gzip(Vec::new(), &payload)
     }
     fn payload<'a>(&self, range: &'a str, now: f64) -> std::io::Result<Payload<'a>> {
         let (step, count) = tier(range).ok_or_else(|| std::io::Error::other("bad range"))?;
@@ -284,7 +317,7 @@ mod tests {
         let mut c = Collector::load(paths(&dir), f["now"].as_f64().unwrap());
         c.hist = serde_json::from_value(f["hist"].clone()).unwrap();
         for (range, _, _) in crate::history::TIERS {
-            let bytes = c.gzip_payload(range, c.started).unwrap();
+            let bytes = c.gzip_payload(range, c.started, false).unwrap();
             let actual: Value = serde_json::from_reader(GzDecoder::new(&bytes[..])).unwrap();
             assert_eq!(actual["range"], range);
             let mut columns = BTreeMap::new();
@@ -317,6 +350,25 @@ mod tests {
                 &f["series"][range]["cols"],
             );
         }
+    }
+    #[test]
+    fn what_dock_draws_leaves_out_gone_containers_and_history_nobody_draws() {
+        let columns = |values: [Option<f64>; 4]| {
+            Columns::from(
+                ["cpu", "mem", "rd", "rx", "tx", "wr"].map(|f| (f.into(), values.to_vec())),
+            )
+        };
+        let seen = drawn(columns([Some(1.25), Some(2.5), Some(3.75), None]), 2).unwrap();
+        assert_eq!(
+            seen,
+            Columns::from([
+                ("cpu".into(), vec![Some(1.25), Some(2.5), Some(3.75), None]),
+                ("mem".into(), vec![Some(1.), Some(3.), Some(4.), None]),
+                ("rx".into(), vec![Some(3.75)]),
+                ("wr".into(), vec![Some(3.75)]),
+            ])
+        );
+        assert_eq!(drawn(columns([Some(1.), Some(2.), None, None]), 2), None);
     }
     #[test]
     fn host_and_cgroup_rates_match_legacy_units_and_exclude_virtual_traffic() {

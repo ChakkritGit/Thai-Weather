@@ -51,6 +51,8 @@ Dock's nginx; the collector has no public port. The existing named volume
 Host/config environment variables remain `HOST_PROC`, `HOST_CGROUP`, `HOST_FILE`,
 `NPM_LOGS`, `DATA_DIR`, `PORT`. Defaults match the previous collector. `/metrics`
 accepts `range=1h|24h|7d` and always serves gzip JSON with `Cache-Control: no-store`.
+With `for=dock` it holds only what Dock draws: no containers gone for an hour, and of each its CPU, memory and latest
+traffic (a week is 0.9 MB so, 8.5 MB whole; the chat's tools read it whole).
 `/healthz` and `--healthcheck` are cheap process liveness checks.
 
 Normal startup loads the same gzip JSON (`hist` and `logpos`), resumes complete

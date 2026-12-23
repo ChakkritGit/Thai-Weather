@@ -42,11 +42,14 @@ async fn not_found() -> Response<Body> {
         .unwrap()
 }
 async fn metrics(State(app): State<App>, RawQuery(query): RawQuery) -> Response<Body> {
-    let range = form_urlencoded::parse(query.as_deref().unwrap_or("").as_bytes())
-        .filter(|(k, _)| k == "range")
-        .last()
-        .map(|(_, v)| v.into_owned())
-        .unwrap_or_else(|| "1h".into());
+    let asked = |name: &str| {
+        form_urlencoded::parse(query.as_deref().unwrap_or("").as_bytes())
+            .filter(|(k, _)| k == name)
+            .last()
+            .map(|(_, v)| v.into_owned())
+    };
+    let range = asked("range").unwrap_or_else(|| "1h".into());
+    let only_drawn = asked("for").as_deref() == Some("dock");
     if history::tier(&range).is_none() {
         return Response::builder()
             .status(StatusCode::BAD_REQUEST)
@@ -66,7 +69,7 @@ async fn metrics(State(app): State<App>, RawQuery(query): RawQuery) -> Response<
         app.collector
             .lock()
             .map_err(|_| "collector unavailable")?
-            .gzip_payload(&range, app.fixed.unwrap_or_else(now))
+            .gzip_payload(&range, app.fixed.unwrap_or_else(now), only_drawn)
             .map_err(|e| e.to_string())
     })
     .await;
