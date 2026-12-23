@@ -405,6 +405,29 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Drive Music in 3D (live); the portfolio's new design as a desk (preview only) (2026-12-23, Claude)
+
+- **Drive Music** 517bbce and 685d4d3, live: Now Playing is a record player in CSS 3D (`components/three/`), no WebGL. The
+  tonearm rests beside the record while nothing plays, and lifts, swings and lowers as a track starts (`Tonearm.tsx`);
+  the title's box has a fixed height, so the controls stay put. Way back: revert those two (before them `e5d0fab`).
+  Safari's engine sorts 3D planes by their middles and tears them while a plane's 3D transform moves: every plane there is
+  the same size (`inset: 0`) and only 2D transforms inside a plane are animated.
+- **Portfolio**, branch `redesign-3d` of WebProfile (not on `main`, not live until the owner says so): a completely new
+  design, the site as the owner's desk. The home page is one 3D desk whose camera moves with the scroll (three.js, all
+  models from code, `components/desk/`); without WebGL (the owner's iPhone in Lockdown Mode) pictures of the same desk play
+  like a film (`public/desk/`, made by `scripts/desk-pictures.mjs`; run it again after changing the desk or its books).
+  Styles: `app/desk.css`. Unused there and to be deleted once it is approved: the old intro and its backdrops, the splash,
+  the loupe, the panels' glass and its page copy. The studio's intro backdrop does nothing in it; a corner radius of 0
+  means the design's own 18 px.
+- **preview.chakkritton.com** shows that branch: `deploy/apps/preview.sh redesign-3d` on the VPS after each push
+  (`--remove` takes it away; its DNS record and NPM host stay). It has its own container (`portfolio-preview`, 512 MB, no
+  health check), and its own database `portfolio_preview` with what is published only, made anew by each run. Its proxy host
+  answers 404 for the studio, sign-in and the assistant, counts no visits, and asks search engines to stay out.
+  `npm-hosts.py <certificate> <domain>` updates a single host.
+- 39 unused images were removed from the VPS on 12-23, rollback tags included, so the timers `cleanup-nginx-20261229` and
+  `cleanup-libs-20261229` are gone; `cleanup-portainer-20261225` and `cleanup-patch-20261225` now only delete
+  `/root/portainer-20261218` and `/root/patch-20261218`.
+
 ### Thai Weather redesign with a 3D map; Dock restyled with 3D metrics (2026-12-23, Claude)
 
 The owner sent four reference dashboards for the weather site and one for Dock, saw clips and stills first, then
