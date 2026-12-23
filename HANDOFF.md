@@ -525,6 +525,10 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   no trace in pages, scripts or styles, the opening is the owner's name again. Reverting that commit brings it back.
 - Portfolio Christmas snow piles up along the foot of the home intro (WebProfile fc1ca81, `src/lib/snow-pile.ts`, live
   2026-12-23 07:35): 2px grains, 16px at most, starts over on each visit to the page; the festival switch turns it off.
+- Portfolio New Year logo (WebProfile 4de0696, `src/lib/logo-fireworks.ts`, live 2026-12-23 08:53, in season 12-29 to 01-04):
+  a small firework circles the header's mark on a leaning ring and opens beside it in one of ten patterns. Off on
+  reading pages, with reduced motion and with the festival switch; preview with `?festival=new-year`.
+- Portfolio About page: hydration error #418 with reduced motion fixed (WebProfile ebb1849).
 
 ### Host patches, kernel 6.8.0-163 and a reboot (2026-12-22, Claude)
 
