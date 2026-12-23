@@ -340,7 +340,8 @@ button.metric:hover { background: var(--color-bg-raised); }
   --beam: 0px;
   display: grid;
   justify-items: center;
-  padding: 0;
+  /* the bead in the middle of 24 px to press (PIN in WeatherMap.tsx) */
+  padding: 7px;
   border: 0;
   background: none;
   cursor: pointer;
@@ -379,7 +380,7 @@ button.metric:hover { background: var(--color-bg-raised); }
 [data-view='3d'] .alert-pin[data-sev='3'] { --beam: 84px; }
 .alert-pin span {
   position: absolute;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% - 3px);
   display: grid;
   padding: 4px 10px;
   border-radius: 10px;

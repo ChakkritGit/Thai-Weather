@@ -151,6 +151,8 @@ class Mark extends maplibregl.Marker {
 }
 
 /** A marker or popup for whichever map draws: MapLibre's, or the Canvas 2D stand-in's (same calls). */
+/** an alert pin's square to press, px: as high and wide in deck.css */
+const PIN = 24;
 const newMarker = (map: MLMap, o: maplibregl.MarkerOptions) =>
   (map instanceof FlatMap ? new FlatMarker(o as ConstructorParameters<typeof FlatMarker>[0]) : new Mark(o)) as maplibregl.Marker;
 const newPopup = (map: MLMap, o: maplibregl.PopupOptions) =>
@@ -497,9 +499,24 @@ export function WeatherMap(props: Props) {
         ev.stopPropagation();
         onSelectRef.current?.({ lat: a.lat, lon: a.lon });
       });
-      return newMarker(map, { element: el, anchor: 'bottom', offset: [0, 5] }).setLngLat([a.lon, a.lat]).addTo(map);
+      return newMarker(map, { element: el, anchor: 'bottom', offset: [0, PIN / 2] }).setLngLat([a.lon, a.lat]).addTo(map);
     });
-    return () => pins.forEach((m) => m.remove());
+    // two closer than a fingertip cannot be told apart by one: until the map is nearer, the lesser of them only shows
+    const byWeight = alerts.map((a, i) => ({ a, el: pins[i].getElement() })).sort((x, y) => y.a.severity - x.a.severity);
+    const space = () => {
+      const free: { x: number; y: number }[] = [];
+      for (const { a, el } of byWeight) {
+        const at = map.project([a.lon, a.lat]);
+        el.inert = free.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < PIN);
+        if (!el.inert) free.push(at);
+      }
+    };
+    space();
+    map.on('moveend', space);
+    return () => {
+      map.off('moveend', space);
+      pins.forEach((m) => m.remove());
+    };
   }, [alerts, ready]);
 
   // PM2.5 stations: HTML markers (the map style has no glyphs), coloured by the PCD level; a tap
