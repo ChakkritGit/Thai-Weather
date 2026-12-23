@@ -424,13 +424,22 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   models from code, `components/desk/`); without WebGL (the owner's iPhone in Lockdown Mode) pictures of the same desk go
   with the scroll, each bent towards the next (`film.ts`, a worker decodes them; `public/desk/`, made by
   `scripts/desk-pictures.mjs`; run it again after changing the desk or its books). The scene is made once a visit and kept
-  between pages, its shaders compiled while the pictures show. The phone on the desk has the visitor's time.
+  between pages; a splash screen (`desk-splash.tsx`) stands until it is ready, never a picture. The phone on the desk has
+  the visitor's time. Article and project pages open with Gallery's cover header.
   Styles: `app/desk.css`. Unused there and to be deleted once it is approved: the old intro and its backdrops, the splash,
   the loupe, the panels' glass and its page copy. The studio's intro backdrop does nothing in it; a corner radius of 0
   means the design's own 18 px.
 - **One database, two looks**: Desk changes nothing in the data (no migration, the same `Setting` rows). What only
   Gallery uses, the backdrop and the corner radius, keeps its values and its controls in a drawer at the end of the
   studio's Home page tab, and has no effect on Desk. Keep it so.
+- **Load, security and speed test of Desk (12-23, 1f6bb3f live)**, from inside the VPS with one processor for the test:
+  about 200 home pages a second, 32 to 44 of `/en/blog` (made for each request), no errors, other sites unaffected.
+  Fixed: `POST /api/views` counts one address once in 30 minutes for an item; the weather answers kept are capped; the
+  studio's fetches by URL go to the open internet only (`lib/public-fetch.ts`: names, redirects, size); pages made for
+  invented addresses stay in memory (`page-cache.mjs`), before about 1 MB each stayed on the disk. Do not use
+  `isrFlushToDisk: false` for that: it also stops the disk cache of `/_next/image`, which Cloudflare does not cache. A
+  browser that draws without a graphics card gets the pictures. Scrolling or pressing ends the song-change ring in 0.2 s
+  (`lib/ripple.ts`). Gallery (`main`) has none of these. Not done: a rate limit in nginx for pages and `/api`.
 - **preview.chakkritton.com** shows that branch: `deploy/apps/preview.sh redesign-3d` on the VPS after each push
   (`--remove` takes it away; its DNS record and NPM host stay). It has its own container (`portfolio-preview`, 512 MB, no
   health check), and its own database (`portfolio_preview_a` or `_b`) with what is published only, made anew by each run. Its proxy host
