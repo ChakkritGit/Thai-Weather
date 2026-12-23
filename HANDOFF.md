@@ -438,7 +438,8 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   distances in `scripts/desk-figures`; `build.mjs` writes `public/desk/figures/*.bin`. The new year's one shows the coming
   year by the page's clock. Browsers without WebGL get them too: after a change of the desk, its books or a figure run
   `node scripts/desk-pictures.mjs` (a minute); it leaves holes where the site's colour shows, and holds the new year's
-  numerals up to 2031. The snow at the foot of the intro is a smooth bank with a fine grain. Gallery got the snow only.
+  numerals up to 2031. The snow at the foot of the intro is a smooth bank with a fine grain. Gallery got the snow and the two
+  changes of the statistics, not the wall and the figures.
 
 ### Drive Music in 3D; the portfolio's Desk look, now its `main`; nginx's limit per visitor (2026-12-23, Claude)
 
