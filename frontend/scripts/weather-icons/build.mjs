@@ -1,4 +1,4 @@
-// The forecast's condition icons (src/components/ConditionIcon.tsx) as files other apps can use with the public API:
+// The forecast's condition icons (ConditionArt.tsx, frosted line art; the site itself shows the clay ones, scripts/clay) as files other apps can use with the public API:
 // public/weather-icons/{light,dark}/{code}[-night].svg, the site's colours written into each one, and PNGs at 64, 128
 // and 256 px beside them. Run after changing the icons, then commit public/weather-icons:
 //   PLAYWRIGHT=/path/to/node_modules/playwright node scripts/weather-icons/build.mjs
@@ -53,7 +53,7 @@ function inline(markup, theme) {
 }
 
 const server = await createServer({ configFile: path.join(root, 'vitest.config.ts'), root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
-const { ConditionIcon } = await server.ssrLoadModule('/src/components/ConditionIcon.tsx');
+const { ConditionArt } = await server.ssrLoadModule('/scripts/weather-icons/ConditionArt.tsx');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { createElement } = await import('react');
 
@@ -64,7 +64,7 @@ for (const theme of Object.keys(THEMES)) {
   for (const code of CODES)
     for (const night of [false, true]) {
       const name = `${code}${night ? '-night' : ''}`;
-      const svg = inline(renderToStaticMarkup(createElement(ConditionIcon, { code, night, size: 64 })), theme);
+      const svg = inline(renderToStaticMarkup(createElement(ConditionArt, { code, night, size: 64 })), theme);
       writeFileSync(path.join(out, theme, `${name}.svg`), `${svg}\n`);
       files.push([theme, name, svg]);
     }

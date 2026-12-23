@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { MyPlaces } from '../components/MyPlaces';
-import type { AlertEntry, ConditionCode, DaySummary, ProvinceWithDays, RunMeta } from '../lib/api';
+import type { AlertEntry, DaySummary, ProvinceWithDays, RunMeta } from '../lib/api';
 import type { Lang } from '../i18n/dict';
 import { categorise } from '../lib/color';
 import { coverageNote } from '../lib/alertText';
-import { HEAVY_RAIN } from '../lib/forecastText';
+import { dayCode } from '../lib/condition';
 import { fmtDateTime, fmtDay, fmtKm } from '../lib/format';
 import { paths } from '../lib/paths';
 import { ConditionIcon } from '../components/ConditionIcon';
@@ -12,14 +12,6 @@ import { Icon, type IconName } from '../components/Icon';
 
 /** One city per region (central, north, northeast, east, south-west, south-east) for the day's cards. */
 const CITIES = ['TH-10', 'TH-50', 'TH-40', 'TH-20', 'TH-83', 'TH-90'];
-
-/** The day's picture from its summary, which has no cloud cover: thunder, rain by amount, else partly cloudy. */
-function dayCode(d: DaySummary): ConditionCode {
-  if (!categorise('rainCoverage', d.rain_coverage)) return 'partly_cloudy';
-  if (d.storm_max >= 40) return 'thunderstorm';
-  const amount = categorise('rainDaily', d.rain_p95);
-  return amount && HEAVY_RAIN.has(amount.id) ? 'heavy_rain' : 'rain';
-}
 
 function rainText(d: DaySummary, lang: Lang): string {
   const cover = categorise('rainCoverage', d.rain_coverage);
@@ -90,6 +82,7 @@ export function HomePage({ lang, run, provinces, alerts }: { lang: Lang; run: Ru
     <div className="page home">
       <div className="page-inner home-inner">
         <section className="home-hero" aria-labelledby="home-title">
+          <div className="home-relief" aria-hidden="true" />
           <p className="home-badge">{th ? 'ฟรี · ไม่มีโฆษณา · ไม่ต้องสมัคร' : 'Free · no ads · no sign-up'}</p>
           <h1 id="home-title" className="home-title">
             {th ? 'พยากรณ์อากาศ' : 'Weather forecasts'}

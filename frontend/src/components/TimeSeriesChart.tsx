@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fmtHour, fmtKm, fmtNum, fmtStep, thaiHour } from '../lib/format';
+import { box, ribbon, type Depth } from '../lib/solid';
 import { useT } from '../i18n';
 
 export interface ChartSeries {
@@ -27,7 +28,8 @@ interface Props {
   coarseKm?: number;
 }
 
-const M = { top: 10, right: 12, bottom: 22, left: 34 };
+const M = { top: 14, right: 16, bottom: 22, left: 34 };
+const DEPTH: Depth = [8, 6];
 
 function niceTicks(lo: number, hi: number, count = 4): number[] {
   const span = hi - lo || 1;
@@ -41,7 +43,7 @@ function niceTicks(lo: number, hi: number, count = 4): number[] {
 
 /**
  * Single-axis time-series chart (lines and/or bars sharing one unit) with a
- * crosshair tooltip. The fine series is solid blue, the coarse series dashed
+ * crosshair tooltip. Lines are ribbons and bars are boxes (lib/solid.ts). The fine series is solid blue, the coarse series dashed
  * orange – colour + dash so identity never relies on colour alone.
  */
 export function TimeSeriesChart({ title, times, series, unit, digits = 1, height = 150, nowIndex, zeroBased, yMax, fineKm, coarseKm }: Props) {
@@ -179,28 +181,23 @@ export function TimeSeriesChart({ title, times, series, unit, digits = 1, height
           <line key={i} className="day-sep" x1={x(i)} x2={x(i)} y1={M.top} y2={M.top + ih} />
         ))}
         {bars.map((s, k) => (
-          <g key={s.key}>
+          <g key={s.key} className={`solid solid--${s.tone}`}>
             {s.values.map((v, i) =>
-              v > 0 ? (
-                <rect
-                  key={i}
-                  className={`bar--${s.tone}`}
-                  x={x(i) - barW / 2 + (bars.length > 1 ? (k - 0.5) * (barW / 2) : 0)}
-                  width={bars.length > 1 ? barW / 2 : barW}
-                  y={y(v)}
-                  height={Math.max(0, y(lo) - y(v))}
-                  rx={Math.min(2, barW / 4)}
-                />
-              ) : null,
+              v > 0
+                ? box(x(i) - barW / 2 + (bars.length > 1 ? (k - 0.5) * (barW / 2) : 0), bars.length > 1 ? barW / 2 : barW, y(lo), y(v), [barW * 0.45, barW * 0.34]).map((f) => (
+                    <path key={`${i}${f.shade}`} className={f.shade} d={f.d} />
+                  ))
+                : null,
             )}
           </g>
         ))}
         {lineSeries.map((s) => (
-          <polyline
-            key={s.key}
-            className={`line line--${s.tone}`}
-            points={s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
-          />
+          <g key={s.key} className={`solid solid--${s.tone}`}>
+            {ribbon(s.values.map((v, i) => [x(i), y(v)] as const), DEPTH).map((f, i) => (
+              <path key={i} className={f.shade} d={f.d} />
+            ))}
+            <polyline className={`line line--${s.tone}`} points={s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')} />
+          </g>
         ))}
         {endLabels.map(({ s, y: ly }) => (
           <text key={s.key} className="direct-label" x={x(n - 1) - 2} y={ly} textAnchor="end">

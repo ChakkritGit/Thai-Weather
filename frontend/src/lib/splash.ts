@@ -30,7 +30,7 @@ const DEVICES: [w: number, h: number, dpr: number][] = [
 export type SplashTheme = 'light' | 'dark';
 
 /** background colours match --color-bg-canvas in each theme */
-export const SPLASH_BG: Record<SplashTheme, string> = { light: '#f4f7fa', dark: '#181d25' };
+export const SPLASH_BG: Record<SplashTheme, string> = { light: '#eae3da', dark: '#131110' };
 
 export interface SplashSpec {
   id: string;

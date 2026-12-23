@@ -56,16 +56,16 @@
         }
       },
       "glass": {
-        "$value": "rgba(255,255,255,0.82)",
+        "$value": "rgba(251,248,244,0.86)",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "rgba(15,19,24,0.78)"
+            "dark": "rgba(24,21,19,0.72)"
           }
         },
         "$description": "Floating map controls (with backdrop blur)"
       },
       "scrim": {
-        "$value": "rgba(15,19,24,0.45)",
+        "$value": "rgba(30,27,25,0.45)",
         "$extensions": {
           "th.weather.modes": {
             "dark": "rgba(0,0,0,0.6)"
@@ -151,35 +151,35 @@
     },
     "accent": {
       "default": {
-        "$value": "{color.monsoon.700}",
+        "$value": "{color.cloud.950}",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "{color.monsoon.400}"
+            "dark": "{color.cloud.50}"
           }
         },
         "$description": "Primary actions, links, selected state"
       },
       "hover": {
-        "$value": "{color.monsoon.800}",
+        "$value": "{color.cloud.800}",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "{color.monsoon.300}"
+            "dark": "{color.cloud.0}"
           }
         }
       },
       "subtle": {
-        "$value": "{color.monsoon.50}",
+        "$value": "{color.cloud.200}",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "{color.monsoon.950}"
+            "dark": "{color.cloud.800}"
           }
         }
       },
       "fg": {
-        "$value": "{color.monsoon.800}",
+        "$value": "{color.cloud.950}",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "{color.monsoon.200}"
+            "dark": "{color.cloud.0}"
           }
         }
       }
@@ -373,53 +373,53 @@
     },
     "map": {
       "ocean": {
-        "$value": "#dfeaf2",
+        "$value": "#b7aa9d",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "#0b1420"
+            "dark": "#151312"
           }
         }
       },
       "land": {
-        "$value": "#f7f8f6",
+        "$value": "#ded4c9",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "#1b222b"
+            "dark": "#2b2724"
           }
         },
         "$description": "Thai land under the data layer"
       },
       "landOutside": {
-        "$value": "#eceeea",
+        "$value": "#c3b7aa",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "#151b22"
+            "dark": "#211e1c"
           }
         },
         "$description": "Neighbouring countries"
       },
       "border": {
-        "$value": "{color.cloud.600}",
+        "$value": "rgba(60,48,38,0.3)",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "{color.cloud.300}"
+            "dark": "rgba(234,227,218,0.24)"
           }
         },
         "$description": "Country border"
       },
       "provinceBorder": {
-        "$value": "rgba(35,42,52,0.35)",
+        "$value": "rgba(40,32,26,0.34)",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "rgba(233,238,243,0.28)"
+            "dark": "rgba(240,230,218,0.24)"
           }
         }
       },
       "provinceHover": {
-        "$value": "{color.monsoon.700}",
+        "$value": "{color.cloud.0}",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "{color.monsoon.300}"
+            "dark": "{color.cloud.0}"
           }
         }
       },
@@ -432,29 +432,65 @@
         }
       },
       "labelHalo": {
-        "$value": "rgba(255,255,255,0.85)",
+        "$value": "rgba(251,248,244,0.8)",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "rgba(15,19,24,0.85)"
+            "dark": "rgba(19,17,16,0.85)"
           }
         }
       },
       "coarseGrid": {
-        "$value": "rgba(35,42,52,0.28)",
+        "$value": "rgba(41,37,34,0.28)",
         "$extensions": {
           "th.weather.modes": {
-            "dark": "rgba(233,238,243,0.22)"
+            "dark": "rgba(234,227,218,0.22)"
           }
         },
         "$description": "22 km model cell outlines"
       },
       "hillshade": {
-        "$value": "rgba(20,30,40,0.55)",
+        "$value": "rgba(60,44,32,0.5)",
         "$extensions": {
           "th.weather.modes": {
             "dark": "rgba(0,0,0,0.75)"
           }
         }
+      },
+      "sky": {
+        "$value": "#cbbfb2",
+        "$extensions": {
+          "th.weather.modes": {
+            "dark": "#1b1917"
+          }
+        },
+        "$description": "3D map: the backdrop above the horizon"
+      },
+      "haze": {
+        "$value": "#c3b7aa",
+        "$extensions": {
+          "th.weather.modes": {
+            "dark": "#1f1c1a"
+          }
+        },
+        "$description": "3D map: the haze where the map meets it"
+      },
+      "reliefShadow": {
+        "$value": "rgba(74,54,38,0.62)",
+        "$extensions": {
+          "th.weather.modes": {
+            "dark": "rgba(0,0,0,0.72)"
+          }
+        },
+        "$description": "3D map: slopes turned from the light"
+      },
+      "reliefLight": {
+        "$value": "rgba(255,248,238,0.55)",
+        "$extensions": {
+          "th.weather.modes": {
+            "dark": "rgba(255,236,214,0.28)"
+          }
+        },
+        "$description": "3D map: slopes facing the light"
       }
     },
     "chart": {
@@ -499,6 +535,26 @@
             "dark": "{color.chili.300}"
           }
         }
+      }
+    },
+    "signal": {
+      "live": {
+        "$value": "#c93424",
+        "$extensions": {
+          "th.weather.modes": {
+            "dark": "#ff6553"
+          }
+        },
+        "$description": "The one signal colour: now, live, the needle of a gauge"
+      },
+      "ok": {
+        "$value": "{color.rice.700}",
+        "$extensions": {
+          "th.weather.modes": {
+            "dark": "{color.rice.300}"
+          }
+        },
+        "$description": "All is well"
       }
     }
   },

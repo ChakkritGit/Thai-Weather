@@ -41,6 +41,7 @@ export function LayerPicker({
     <div
       ref={ref}
       className="map-layers"
+      data-tone="smoke"
       role="radiogroup"
       aria-label={t('layers')}
     >

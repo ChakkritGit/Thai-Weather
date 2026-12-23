@@ -1,6 +1,7 @@
 // Small SVG time-series charts for Dock (no dependencies).
-// Lines 2px, area wash ~10%, stacked fills separated by the surface, columns <= 24px with a 4px rounded
-// top, hairline grid, one y-axis. Crosshair + tooltip listing every series (pointer and keyboard),
+// Solid shapes with one light from the left, as the containers' stage: an area is a cut block, a line a ribbon, a
+// column a box. Only depth is drawn askew, up and to the right: every front edge stands exactly on the axes.
+// Hairline grid, one y-axis. Crosshair + tooltip listing every series (pointer and keyboard),
 // legend for >= 2 series, a table view for every chart. All text is set with textContent.
 import { LOCALE, tx } from './i18n.js';
 
@@ -60,6 +61,25 @@ function timeTicks(start, end, width) {
   return out.length ? out : [(start + end) / 2];
 }
 
+/**
+ * The top of a cut block, or a whole ribbon: the edge `pts` ([x, y] left to right) pushed back by `depth`. Parts that
+ * lean the same way share a path and a shade, `s-2` (falls away from the light) to `s2` (faces it); `under` is a ribbon
+ * so steep that its lower side shows. Left to right, since what is further right stands nearer.
+ */
+function ribbon(pts, [dx, dy]) {
+  const out = [];
+  const lean = dy / dx;
+  let last = null;
+  for (let i = 1; i < pts.length; i++) {
+    const [[ax, ay], [bx, by]] = [pts[i - 1], pts[i]];
+    const rise = (ay - by) / Math.max(0.1, bx - ax);
+    const shade = rise > lean ? 'under' : `s${Math.round(Math.max(-1, Math.min(1, rise / lean)) * 2)}`;
+    if (last?.shade !== shade) out.push((last = { shade, d: '' }));
+    last.d += `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}l${dx},${-dy}L${(ax + dx).toFixed(1)},${(ay - dy).toFixed(1)}Z`;
+  }
+  return out.map(({ shade, d }) => el('path', { d, class: shade }));
+}
+
 /** Sum consecutive points so a columns chart never has more than `max` bars (counters only). */
 function bin(times, series, max, step) {
   const n = times.length;
@@ -113,7 +133,8 @@ export function chart(host, initial) {
     const compact = !!o.compact;
     const W = Math.max(120, plot.clientWidth || host.clientWidth || 300);
     const H = o.height ?? (compact ? 72 : 180);
-    const m = compact ? { l: 0, r: 0, t: 6, b: 2 } : { l: 46, r: 10, t: 10, b: 24 };
+    const depth = compact ? [5, 4] : [9, 7];
+    const m = compact ? { l: 0, r: 6, t: 9, b: 2 } : { l: 46, r: 14, t: 14, b: 24 };
     let { times } = o;
     let series = o.series.map((ser) => ({ ...ser, color: resolve(ser.color) }));
     const step = o.step ?? (times.length > 1 ? times[1] - times[0] : 1);
@@ -194,58 +215,56 @@ export function chart(host, initial) {
       }
     }
 
+    /** one series' faces, coloured from its own colour by the style sheet */
+    const solid = (ser, ...faces) => {
+      const g = el('g', { class: 'solid' });
+      g.style.setProperty('--c', ser.color);
+      g.append(...faces);
+      s.append(g);
+    };
+    const side = (px, y0, y1, [dx, dy]) => el('path', { d: `M${px},${y0}V${y1}l${dx},${-dy}V${y0 - dy}Z`, class: 'side' });
+    /** the stretches without a gap, as [x, top, base] */
+    const runs = (si) => {
+      const out = [[]];
+      for (let i = 0; i < n; i++) {
+        if (tops[si][i] === null) out.push([]);
+        else out[out.length - 1].push([pointX(i), y(tops[si][i]), y(bases[si][i])]);
+      }
+      return out.filter((r) => r.length > 1);
+    };
     if (o.kind === 'columns') {
       for (let i = 0; i < n; i++) {
         const span = calendar ? slot : x(ends[i]) - x(times[i]);
-        const bw = Math.max(2, Math.min(24, span - 2));
-        const gap = span > 6 ? 2 : 1;
+        const bw = Math.max(2, Math.min(24, span * 0.72));
+        const deep = [Math.min(depth[0], bw * 0.5), Math.min(depth[1], bw * 0.4)];
         const cx = pointX(i);
-        let topIdx = -1;
-        series.forEach((_, si) => { if (tops[si][i] !== null && tops[si][i] > bases[si][i]) topIdx = si; });
         series.forEach((ser, si) => {
           const top = tops[si][i];
           const base = bases[si][i];
           if (top === null || top <= base) return;
-          const y0 = y(base) - (base > 0 ? gap : 0);
-          const y1 = y(top);
-          const h = Math.max(0, y0 - y1);
-          if (h < 0.5) return;
-          const r = si === topIdx ? Math.min(4, bw / 2, h) : 0;
-          const xL = cx - bw / 2;
-          const d = r
-            ? `M${xL},${y0}V${y1 + r}Q${xL},${y1} ${xL + r},${y1}H${xL + bw - r}Q${xL + bw},${y1} ${xL + bw},${y1 + r}V${y0}Z`
-            : `M${xL},${y0}V${y1}H${xL + bw}V${y0}Z`;
-          s.append(el('path', { d, fill: ser.color }));
+          const [y0, y1] = [y(base), y(top)];
+          if (y0 - y1 < 0.5) return;
+          const [xL, xR] = [cx - bw / 2, cx + bw / 2];
+          solid(ser, side(xR, y0, y1, deep), ...ribbon([[xL, y1], [xR, y1]], deep), el('path', { d: `M${xL},${y0}V${y1}H${xR}V${y0}Z`, class: 'front' }));
         });
       }
     } else {
-      // areas first, then lines on top
+      // blocks stand on each other (stack) or share the floor (area): a later one is drawn over an earlier one's top
       series.forEach((ser, si) => {
-        if (o.kind === 'line') return;
-        let d = '';
-        let seg = [];
-        const flush = () => {
-          if (seg.length > 1) {
-            d += `M${seg.map((i) => `${pointX(i)},${y(tops[si][i])}`).join('L')}`;
-            d += `L${seg.slice().reverse().map((i) => `${pointX(i)},${y(bases[si][i])}`).join('L')}Z`;
+        for (const run of runs(si)) {
+          const edge = run.map(([px, top]) => [px, top]);
+          const path = (pts) => `M${pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join('L')}`;
+          if (o.kind === 'line') {
+            solid(ser, ...ribbon(edge, depth), el('path', { d: path(edge), class: 'edge' }));
+            continue;
           }
-          seg = [];
-        };
-        for (let i = 0; i < n; i++) (tops[si][i] === null ? flush() : seg.push(i));
-        flush();
-        if (d) s.append(el('path', { d, fill: ser.color, class: stacked ? 'band' : 'wash' }));
-      });
-      series.forEach((ser, si) => {
-        let d = '';
-        let pen = false;
-        for (let i = 0; i < n; i++) {
-          const v = tops[si][i];
-          if (v === null) { pen = false; continue; }
-          d += `${pen ? 'L' : 'M'}${pointX(i).toFixed(1)},${y(v).toFixed(1)}`;
-          pen = true;
+          const [px, top, base] = run[run.length - 1];
+          const front = `${path(edge)}L${run.slice().reverse().map(([bx, , by]) => `${bx.toFixed(1)},${by.toFixed(1)}`).join('L')}Z`;
+          solid(ser, side(px, base, top, depth), ...ribbon(edge, depth), el('path', { d: front, class: 'front' }));
         }
-        if (d) s.append(el('path', { d, stroke: ser.color, class: 'line' }));
       });
+      // the grid again, faint, over the blocks' fronts: a value can be read without following a line past them
+      if (o.kind !== 'line' && !compact) for (const tv of ticks.slice(1)) s.append(el('line', { x1: m.l, x2: W - m.r, y1: Math.round(y(tv)) + 0.5, y2: Math.round(y(tv)) + 0.5, class: 'gridline-on' }));
     }
     // crosshair + markers layer
     const cross = el('g', { class: 'cross', visibility: 'hidden' });

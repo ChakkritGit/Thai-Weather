@@ -1,3 +1,7 @@
+/* Sofia Sans Extra Condensed (SIL Open Font License), digits and units only: the tall figures of the display face. Any
+ * other character falls through to IBM Plex. */
+@font-face { font-family: "Sofia Digits"; font-style: normal; font-weight: 300 700; font-display: swap; src: url(/fonts/sofia/sofia-sans-extra-condensed-digits.woff2) format("woff2"); unicode-range: U+0025, U+002B-003A, U+00B0, U+2013, U+2212, U+2265; }
+
 /* IBM Plex (SIL Open Font License), served from this site: the Google Fonts stylesheet blocked the first paint
  * by ~0.9 s on a phone (two extra origins before any text). Same family names as the design tokens.
  * Files: public/fonts/plex, one woff2 per weight and unicode subset, as Google Fonts' css2 API cuts them. */

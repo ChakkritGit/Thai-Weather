@@ -1,22 +1,19 @@
 'use client';
 
-import { api, type ProvinceWithDays, type RunMeta } from '../lib/api';
-import { coverageNote, maxSeverity, sourceLabel, tierCounts } from '../lib/alertText';
+import type { ProvinceWithDays, RunMeta } from '../lib/api';
+import { coverageNote, maxSeverity, sourceLabel } from '../lib/alertText';
 import { fmtDateTime, fmtDay, fmtNum } from '../lib/format';
 import Link from 'next/link';
 import { paths } from '../lib/paths';
-import { useAsync } from '../lib/useAsync';
 import { useT } from '../i18n';
 import { Icon } from './Icon';
-import { AlertBadge, TierChip } from './SeverityBadge';
-import { Num } from './Num';
+import { AlertBadge } from './SeverityBadge';
 
-export function OverviewPanel({ run, dayIndex }: { run: RunMeta; dayIndex: number }) {
+export function OverviewPanel({ run, provinces, dayIndex }: { run: RunMeta; provinces: ProvinceWithDays[] | null; dayIndex: number }) {
   const { t, lang, pick } = useT();
-  const { data } = useAsync(`provinces:${run.run_id}`, api.provinces);
   const day = run.days[dayIndex];
 
-  if (!data) {
+  if (!provinces) {
     return (
       <div className="panel" aria-busy="true">
         <div className="skeleton" style={{ height: 28, width: '50%' }} />
@@ -26,17 +23,10 @@ export function OverviewPanel({ run, dayIndex }: { run: RunMeta; dayIndex: numbe
     );
   }
   const th = lang === 'th';
-  const rows = data.provinces.map((p) => ({ p, d: p.days[dayIndex] })).filter((r) => r.d);
-  const maxBy = (f: (r: { p: ProvinceWithDays; d: ProvinceWithDays['days'][0] }) => number) =>
-    rows.reduce((best, r) => (f(r) > f(best) ? r : best), rows[0]);
-  const hottest = maxBy((r) => r.d.heat_max);
-  const wettest = maxBy((r) => r.d.rain_p95);
-  const coldest = maxBy((r) => -r.d.tmin_low);
+  const rows = provinces.map((p) => ({ p, d: p.days[dayIndex] })).filter((r) => r.d);
   const withAlerts = rows.filter((r) => r.d.alerts.length > 0);
-  const [yellow, orange, red] = tierCounts(rows.map((r) => r.d.alerts));
   const top = [...withAlerts].sort((a, b) => maxSeverity(b.d.alerts) - maxSeverity(a.d.alerts)).slice(0, 8);
   const note = coverageNote(day, lang);
-  const partialSuffix = note ? (th ? ' (เท่าที่มีข้อมูล)' : ' (so far)') : '';
 
   return (
     <div className="panel">
@@ -47,24 +37,6 @@ export function OverviewPanel({ run, dayIndex }: { run: RunMeta; dayIndex: numbe
             {fmtDay(day.date, lang, true)}
             {note && <span className="partial-note">{note}</span>}
           </p>
-        </div>
-      </div>
-
-      <div className="now-grid">
-        <Tile icon="heat" label={`${th ? 'ร้อนที่สุด (ดัชนีความร้อน)' : 'Highest heat index'}${partialSuffix}`} value={`${fmtNum(hottest.d.heat_max, 0)}°`} where={pick(hottest.p)} />
-        <Tile icon="drop" label={th ? 'ฝนมากที่สุด' : 'Heaviest rain'} value={`${fmtNum(wettest.d.rain_p95, 0)} ${th ? 'มม.' : 'mm'}`} where={pick(wettest.p)} />
-        <Tile icon="mountain" label={`${th ? 'เย็นที่สุด' : 'Coldest spot'}${partialSuffix}`} value={`${fmtNum(coldest.d.tmin_low, 0)}°`} where={pick(coldest.p)} />
-        <div className="stat">
-          <span className="stat-label">{th ? 'จังหวัดที่มีการแจ้งเตือน' : 'Provinces with alerts'}</span>
-          <span className="stat-value">
-            <Num value={String(withAlerts.length)} />
-            <span className="muted" style={{ fontSize: 'var(--font-size-sm)', fontWeight: 400 }}> / {rows.length}</span>
-          </span>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-            <TierChip severity={3} count={red} />
-            <TierChip severity={2} count={orange} />
-            <TierChip severity={1} count={yellow} />
-          </span>
         </div>
       </div>
 
@@ -133,18 +105,6 @@ export function OverviewPanel({ run, dayIndex }: { run: RunMeta; dayIndex: numbe
           <Icon name="info" width={14} style={{ verticalAlign: '-2px' }} /> {t('clickHint')}
         </p>
       </section>
-    </div>
-  );
-}
-
-function Tile({ icon, label, value, where }: { icon: 'heat' | 'drop' | 'mountain'; label: string; value: string; where: string }) {
-  return (
-    <div className="stat">
-      <span className="stat-label">
-        <Icon name={icon} width={13} style={{ verticalAlign: '-2px' }} /> {label}
-      </span>
-      <span className="stat-value"><Num value={value} /></span>
-      <span className="stat-sub">{where}</span>
     </div>
   );
 }

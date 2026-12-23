@@ -12,6 +12,7 @@ import { fmtNum } from '../lib/format';
 import { useT } from '../i18n';
 import { MAP_READY_EVENT } from '@/components/Splash';
 import { pmLut, resample, samplePm } from '../lib/pmField';
+import { addRelief, lean, paintRelief, redrape, stand } from '../lib/map3d';
 import { FlatMap, FlatMarker, FlatPopup, type FlatMapOptions } from '../lib/flatMap';
 
 /** A second tap within this time is a double tap (zoom), not two selections. */
@@ -20,6 +21,21 @@ const DOUBLE_TAP_MS = 300;
 export interface MapPoint {
   lat: number;
   lon: number;
+}
+
+/** A province under an alert that day. */
+export interface AlertPin extends MapPoint {
+  id: string;
+  severity: 1 | 2 | 3;
+  name: string;
+  text: string;
+}
+
+export interface MapInsets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 interface Props {
@@ -31,7 +47,13 @@ interface Props {
   lut: Uint8ClampedArray;
   theme: 'light' | 'dark';
   showGrid?: boolean;
+  /** drawn as a relief model that can be turned and tilted (lib/map3d.ts); a map without WebGL stays flat */
+  relief?: boolean;
   selected?: MapPoint | null;
+  /** provinces to mark with a glowing pin (null/undefined = none) */
+  alerts?: AlertPin[] | null;
+  /** what the page's panels cover on a desktop: the map keeps its places clear of them */
+  insets?: MapInsets;
   /** PM2.5 stations to draw as labelled dots (null/undefined = hidden) */
   air?: AirStation[] | null;
   /** PM2.5 forecast frame to draw instead of the weather layer (null/undefined = hidden) */
@@ -76,6 +98,8 @@ function parseColor(c: string): [number, number, number, number] {
     const [r, g, b, a = '1'] = m[1].split(',').map((s) => s.trim());
     return [Number(r), Number(g), Number(b), Number(a)];
   }
+  // the CSS build shortens rgba() to #rrggbbaa
+  if (c.length === 9) return [...hexToRgb(c.slice(0, 7)), parseInt(c.slice(7), 16) / 255];
   return [...hexToRgb(c), 1];
 }
 
@@ -176,15 +200,19 @@ export function WeatherMap(props: Props) {
   useEffect(() => {
     // the worker module is served from public/ (scripts/copy-maplibre-worker.mjs), same origin
     maplibregl.setWorkerUrl(`/maplibre/${maplibregl.getVersion()}/maplibre-gl-worker.mjs`);
+    const desk = window.matchMedia('(max-width: 860px)').matches ? null : (props.insets ?? null);
+    // a phone opens with the whole country between its chips and its tray, then moves freely under them
+    const phone = { left: 8, top: 128, right: 58, bottom: 262 };
     const options = {
       container: container.current!,
-      style: { version: 8 as const, sources: {}, layers: [{ id: 'bg', type: 'background' as const, paint: { 'background-color': token('--color-map-ocean') } }] },
+      // no fades: in 3D the ground is drawn once per change, half-way through a fade
+      style: { version: 8 as const, transition: { duration: 0, delay: 0 }, sources: {}, layers: [{ id: 'bg', type: 'background' as const, paint: { 'background-color': token('--color-map-ocean') } }] },
       bounds: THAILAND,
-      fitBoundsOptions: { padding: 24 },
+      fitBoundsOptions: { padding: desk ?? phone },
       // phones: the bottom sheet covers the lower ~60 % of the map, so leave room to lift the south above it
       maxBounds: [
-        [fineBounds.west - 4, fineBounds.south - (window.matchMedia('(max-width: 860px)').matches ? 12 : 3)],
-        [fineBounds.east + 4, fineBounds.north + 3],
+        [fineBounds.west - (desk ? 21 : 4), fineBounds.south - 12],
+        [fineBounds.east + (desk ? 14 : 4), fineBounds.north + (desk ? 9 : 6)],
       ] as [[number, number], [number, number]],
       minZoom: 4,
       maxZoom: 11,
@@ -204,6 +232,11 @@ export function WeatherMap(props: Props) {
       }
     }
     map.touchZoomRotate.disableRotation();
+    if (desk) {
+      map.setPadding(desk);
+      // again: the opening fit already made room for the panels, and the padding just moved it by as much
+      if (!(map instanceof FlatMap)) map.fitBounds(THAILAND, { duration: 0 });
+    }
     // iOS Safari: cancel its own pinch gesture over the map, otherwise it may zoom the page instead of the map
     const el = container.current!;
     const stopPageZoom = (e: Event) => e.preventDefault();
@@ -222,7 +255,7 @@ export function WeatherMap(props: Props) {
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
     map.on('load', () => {
-      map.addSource('countries', { type: 'geojson', data: api.geoUrl('countries') });
+      map.addSource('countries', { type: 'geojson', data: '/geo/around-v1.json' });
       map.addSource('provinces', { type: 'geojson', data: api.geoUrl('provinces'), promoteId: 'id' });
       map.addSource('hillshade', { type: 'image', url: blank, coordinates: coords });
       map.addSource('weather', { type: 'image', url: blank, coordinates: coords });
@@ -235,7 +268,7 @@ export function WeatherMap(props: Props) {
       map.addSource('wind', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addImage('arrow', arrowImage(), { sdf: true });
 
-      map.addLayer({ id: 'countries-fill', type: 'fill', source: 'countries', filter: ['!=', ['get', 'code'], 'THA'], paint: { 'fill-color': token('--color-map-landOutside') } });
+      map.addLayer({ id: 'countries-fill', type: 'fill', source: 'countries', paint: { 'fill-color': token('--color-map-landOutside') } });
       map.addLayer({ id: 'provinces-fill', type: 'fill', source: 'provinces', paint: { 'fill-color': token('--color-map-land') } });
       map.addLayer({ id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-fade-duration': 0 } });
       map.addLayer({
@@ -301,6 +334,8 @@ export function WeatherMap(props: Props) {
         },
         paint: { 'icon-color': token('--color-fg-default'), 'icon-halo-color': token('--color-bg-surface'), 'icon-halo-width': 1, 'icon-opacity': 0.8 },
       });
+
+      if (!(map instanceof FlatMap)) addRelief(map, 'grid');
 
       for (const c of CITIES) {
         const el = document.createElement('div');
@@ -383,6 +418,9 @@ export function WeatherMap(props: Props) {
     map.setPaintProperty('grid', 'line-color', token('--color-map-coarseGrid'));
     map.setPaintProperty('wind', 'icon-color', token('--color-fg-default'));
     map.setPaintProperty('wind', 'icon-halo-color', token('--color-bg-surface'));
+    if (!(map instanceof FlatMap))
+      paintRelief(map, { sky: token('--color-map-sky'), haze: token('--color-map-haze'), shadow: token('--color-map-reliefShadow'), light: token('--color-map-reliefLight') });
+    redrape(map);
 
     let cancelled = false;
     loadStatic().then(({ hillshade }) => {
@@ -401,6 +439,52 @@ export function WeatherMap(props: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, ready]);
+
+  // -------------------------------------------------------------- 2D / 3D
+  const relief = props.relief ?? false;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !relief) return;
+    const flat: unknown = map;
+    if (flat instanceof FlatMap) {
+      flat.setRelief(true);
+      flat.easeTo({ zoom: flat.getZoom() + lean(map) });
+      return () => {
+        flat.setRelief(false);
+        flat.easeTo({ zoom: flat.getZoom() + lean(map, true) });
+      };
+    }
+    return stand(map, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, [relief, ready]);
+
+  // ---------------------------------------------------------- alert pins
+  const alerts = props.alerts;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !alerts?.length) return;
+    const pins = alerts.map((a) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'alert-pin';
+      el.dataset.sev = String(a.severity);
+      el.setAttribute('aria-label', `${a.name}: ${a.text}`);
+      const beam = document.createElement('i');
+      const tag = document.createElement('span');
+      tag.textContent = a.name;
+      const small = document.createElement('small');
+      small.textContent = a.text;
+      tag.append(small);
+      el.append(beam, tag);
+      // the press stays on the pin (as on the PM2.5 dots): the map would read it as a tap of its own
+      for (const type of ['pointerdown', 'mousedown', 'touchstart', 'dblclick'] as const) el.addEventListener(type, (ev) => ev.stopPropagation());
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        onSelectRef.current?.({ lat: a.lat, lon: a.lon });
+      });
+      return newMarker(map, { element: el, anchor: 'bottom', offset: [0, 5] }).setLngLat([a.lon, a.lat]).addTo(map);
+    });
+    return () => pins.forEach((m) => m.remove());
+  }, [alerts, ready]);
 
   // PM2.5 stations: HTML markers (the map style has no glyphs), coloured by the PCD level; a tap
   // opens the point panel there, like a tap anywhere else
@@ -593,6 +677,7 @@ export function WeatherMap(props: Props) {
       src.play();
       map.once('render', () => src.pause());
       map.setLayoutProperty('radar', 'visibility', 'visible');
+      redrape(map);
     });
     return () => {
       cancelled = true;
@@ -609,6 +694,7 @@ export function WeatherMap(props: Props) {
       map.setLayoutProperty('pm25', 'visibility', 'none');
       map.setLayoutProperty('wind', 'visibility', 'visible');
       map.setPaintProperty('weather', 'raster-opacity', 0.88);
+      redrape(map);
       return;
     }
     // the PM2.5 view has the map to itself: no weather colours, no wind arrows
@@ -631,6 +717,7 @@ export function WeatherMap(props: Props) {
       showLayer(map, 'pm25', url);
       map.setLayoutProperty('pm25', 'visibility', 'visible');
       map.setPaintProperty('weather', 'raster-opacity', 0);
+      redrape(map);
     }).catch(() => undefined); // the next PM2.5 refresh tries again
     return () => {
       cancelled = true;
@@ -686,7 +773,7 @@ export function WeatherMap(props: Props) {
   }, [selected, ready]);
 
   return (
-    <div className={props.className} role="region" aria-label={props.ariaLabel}>
+    <div className={props.className} data-view={relief ? '3d' : '2d'} role="region" aria-label={props.ariaLabel}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       {noMap && (
         <div className="map-unavailable" role="note">

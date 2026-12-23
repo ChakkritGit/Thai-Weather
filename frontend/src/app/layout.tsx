@@ -5,6 +5,7 @@ import '@/design/fonts.css';
 import '@/design/generated/tokens.css';
 import '@/design/base.css';
 import '@/design/data.css';
+import '@/design/deck.css';
 import { BottomNav, Footer, Header, Providers, SkipLink } from '@/components/Shell';
 import { Icon } from '@/components/Icon';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
@@ -56,8 +57,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#181d25' },
+    { media: '(prefers-color-scheme: light)', color: '#eae3da' },
+    { media: '(prefers-color-scheme: dark)', color: '#131110' },
   ],
 };
 

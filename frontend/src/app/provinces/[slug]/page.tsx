@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Meta, ProvinceDetail, ProvinceWithDays } from "@/lib/api";
+import { hourPicture } from "@/lib/condition";
 import { forecastSentence } from "@/lib/forecastText";
+import { fmtDateTime } from "@/lib/format";
 import { findProvince, paths, provinceSlug } from "@/lib/paths";
 import { pageMeta, thaiPlace } from "@/lib/seo";
 import { fromApi, getPrefs, siteUrl } from "@/lib/server";
+import { parseStamp, stampStep } from "@/lib/shareTime";
 import { JsonLd } from "@/components/JsonLd";
 import { Warming } from "@/components/Shell";
 import { ProvinceView } from "@/views/ProvinceView";
 
-type Params = { params: Promise<{ slug: string }> };
+type Params = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 async function load(slug: string) {
   const list = await fromApi<{ provinces: ProvinceWithDays[] }>(
@@ -22,8 +28,9 @@ async function load(slug: string) {
   return { status: "ok" as const, province: p };
 }
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Params): Promise<Metadata> {
   const { slug } = await params;
+  const stamp = parseStamp((await searchParams).t);
   const res = await load(slug);
   if (res.status !== "ok") return { title: "พยากรณ์อากาศรายจังหวัด" };
   const p = res.province;
@@ -34,15 +41,23 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       ? `พยากรณ์อากาศ${p.name_th} ความละเอียด 2 กม.`
       : `${p.name_en} weather forecast (2 km)`;
   const description = day ? forecastSentence(day, lang) : undefined;
-  return pageMeta({
-    title,
-    description,
-    path: paths.province(p),
-    image: `/og/province/${provinceSlug(p)}`,
+  const image = `/og/province/${provinceSlug(p)}`;
+  const page = { description, path: paths.province(p) };
+  const d = stamp ? await fromApi<ProvinceDetail>(`/api/v1/provinces/${p.id}`, 300) : null;
+  if (!stamp || !d) return pageMeta({ ...page, title, image });
+  // a shared hour (lib/shareTime.ts): its own title and card. og:url is left out, as Next would drop the ?t= and
+  // Facebook would then show the plain page's card; search engines still get the plain page as canonical
+  const i = stampStep(d.times, stamp);
+  const sky = hourPicture(d.hourly, d.times, i);
+  const meta = pageMeta({
+    ...page,
+    title: `${lang === "th" ? p.name_th : p.name_en} ${Math.round(d.hourly.temp[i])}° ${lang === "th" ? sky.th : sky.en} · ${fmtDateTime(d.times[i], lang)}`,
+    image: `${image}?t=${stamp}`,
   });
+  return { ...meta, openGraph: { ...meta.openGraph, url: undefined } };
 }
 
-export default async function ProvinceRoute({ params }: Params) {
+export default async function ProvinceRoute({ params }: Pick<Params, "params">) {
   const { slug } = await params;
   const res = await load(slug);
   if (res.status === "missing") notFound();

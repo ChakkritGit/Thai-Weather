@@ -10,6 +10,7 @@ import { trackGlassHost } from '../lib/mapGlass';
 import { paths } from '../lib/paths';
 import { GlassTabs } from './GlassControls';
 import { Icon, type IconName } from './Icon';
+import { LogoMark } from './Logo';
 import { ErrorState, StateMessage } from './States';
 
 export function Providers({ lang, theme, children }: { lang: Lang; theme: Theme | null; children: ReactNode }) {
@@ -86,7 +87,10 @@ export function Header({ alertCount }: { alertCount: number }) {
   const active = useActive();
   return (
     <header className="header">
-      <Clock />
+      <Link className="brand" href="/" aria-label={t('brand')}>
+        <LogoMark />
+        <span className="brand-name">{t('brand')}</span>
+      </Link>
       <nav className="nav" aria-label="main">
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} aria-current={active(n.href) ? 'page' : undefined}>
@@ -100,6 +104,7 @@ export function Header({ alertCount }: { alertCount: number }) {
         ))}
       </nav>
       <div className="header-actions">
+        <Clock />
         <button type="button" className="icon-btn" onClick={() => setLang(lang === 'th' ? 'en' : 'th')} aria-label={`${lang === 'th' ? 'EN' : 'TH'} · Language / ภาษา`}>
           {lang === 'th' ? 'EN' : 'TH'}
         </button>

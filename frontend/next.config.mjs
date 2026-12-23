@@ -51,6 +51,10 @@ const nextConfig = {
       { source: '/:path*', headers: BASE_HEADERS },
       // the font files never change under a name; a new cut gets a new file name
       { source: '/fonts/plex/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      // the same for the relief's tiles and the neighbours' outlines: a new cut gets a new folder or file name (v1)
+      ...['/terrain/:path*', '/geo/:file*', '/fonts/sofia/:file*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] })),
+      // the clay pictures keep their names when they are rendered again
+      ...['/clay/:path*', '/hero-:theme.webp'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] })),
       // every link to these carries ?v=ICON_VERSION
       { source: '/app-icons/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       // the forecast's condition icons, for other apps using the public API (/developers): any site may load them, and
@@ -65,7 +69,7 @@ const nextConfig = {
       },
       {
         source:
-          '/((?!_next/static|_next/image|app-icons|apple-touch-icon|favicon|splash|icons|weather-icons|og|maplibre|fonts|manifest\\.webmanifest).*)',
+          '/((?!_next/static|_next/image|app-icons|apple-touch-icon|favicon|splash|icons|weather-icons|og|maplibre|fonts|terrain|geo|clay|hero-|manifest\\.webmanifest).*)',
         headers: PAGE_HEADERS,
       },
     ];

@@ -9,21 +9,24 @@ import { buildLut } from '../lib/color';
 import { fmtHour, fmtKm, nearestStep, thaiDate } from '../lib/format';
 import { nextFrameId } from '../lib/radarHistory';
 import { decodeFrame, frameIndex, loadAirForecast } from '../lib/pmField';
+import { useAsync } from '../lib/useAsync';
 import { useRadar } from '../lib/useRadar';
+import { hazardLevelText, maxSeverity } from '../lib/alertText';
 import { useT } from '../i18n';
 import { useTheme } from '../lib/theme';
 import { GlassPane, MapGlassProvider } from '../components/GlassPane';
 import { useMapGlass } from '../components/MapGlass';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { LayerPicker } from '../components/LayerPicker';
 import { LocateCta, type LocateStatus } from '../components/LocateCta';
 import { Legend, MapCredit } from '../components/Legend';
 import { RadarControl } from '../components/RadarControl';
 import { OverviewPanel } from '../components/OverviewPanel';
 import { PointPanel } from '../components/PointPanel';
+import { MetricsTray } from '../components/MetricsTray';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { Timeline } from '../components/Timeline';
-import type { MapPoint } from '../components/WeatherMap';
+import type { AlertPin, MapPoint } from '../components/WeatherMap';
 
 /**
  * Only the map itself needs the browser (MapLibre uses `window` and WebGL), so only it loads on the
@@ -43,6 +46,9 @@ const FULL_GAP_PX = 108;
 /** Space the layer chips and top controls take over the map. */
 const TOP_CONTROLS_PX = 104;
 const LOC_KEY = 'thwx.lastLocation';
+const VIEW_KEY = 'thwx.view';
+/** Desktop: what the search and panel, the layer chips, the toolbar and the tray cover of the map (base.css, .map-page). */
+const DESK_INSETS = { left: 396, top: 124, right: 72, bottom: 204 };
 
 /**
  * The map center that shows `p` `dy` pixels below the middle of the map at `zoom` (Web Mercator,
@@ -152,6 +158,26 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
   const stageRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [gridOn, setGridOn] = useState(false);
+  // 3D is the desktop's opening view; a phone starts flat. The choice is remembered.
+  const [three, setThree] = useState(false);
+  useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(VIEW_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    setThree(stored ? stored === '3d' : !window.matchMedia(SHEET_MQ).matches);
+  }, []);
+  const chooseView = (on: boolean) => {
+    setThree(on);
+    try {
+      localStorage.setItem(VIEW_KEY, on ? '3d' : '2d');
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const provinces = useAsync(`provinces:${run.run_id}`, api.provinces).data?.provinces ?? null;
   // PM2.5 now at the Air4Thai stations, fetched while shown and every 10 minutes after
   const [airOn, setAirOn] = useState(false);
   const [airStations, setAirStations] = useState<AirStation[] | null>(null);
@@ -578,7 +604,19 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
     const i = frameIndex(airForecast, run.times[step] ?? run.times[0]);
     return i < 0 ? null : { field: airForecast, frame: decodeFrame(airForecast.frames[i]) };
   }, [airOn, airForecast, run.times, step]);
-  const common = { run, layer, windLayer, index, lut, theme, selected, showGrid: compare || gridOn, radar: atNow ? radar.frame : null, air: airOn ? airStations : null, pm: pmFrame, onSelect: setSelected };
+  // provinces under an alert that day, as pins on the map
+  const alerts = useMemo<AlertPin[]>(
+    () =>
+      (provinces ?? []).flatMap((p) => {
+        const list = p.days[day]?.alerts ?? [];
+        if (!list.length) return [];
+        const severity = maxSeverity(list) as 1 | 2 | 3;
+        const worst = list.find((a) => a.severity === severity) ?? list[0];
+        return [{ id: p.id, lat: p.lat, lon: p.lon, severity, name: lang === 'th' ? p.name_th : p.name_en, text: hazardLevelText(worst, lang) }];
+      }),
+    [provinces, day, lang],
+  );
+  const common = { run, layer, windLayer, index, lut, theme, selected, showGrid: compare || gridOn, relief: three && !compare, alerts: airOn ? null : alerts, insets: DESK_INSETS, radar: atNow ? radar.frame : null, air: airOn ? airStations : null, pm: pmFrame, onSelect: setSelected };
 
   return (
     <MapGlassProvider value={glassOn}>
@@ -607,14 +645,14 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
               />
               <style>{`.map-canvas--top{clip-path:inset(0 ${(1 - split) * 100}% 0 0)}`}</style>
               <div className="compare-slot compare-slot--left" style={{ left: 8, width: `max(96px, calc(${split * 100}% - 20px))` }}>
-                <div className="compare-tag glass">
+                <div className="compare-tag glass" data-tone="smoke">
                   <GlassPane />
                   {t('compareLeft')} · {fmtKm(run.coarse_grid.resolution_km, lang)} {lang === 'th' ? 'กม.' : 'km'}
                   {!narrow && <small>{run.model}</small>}
                 </div>
               </div>
               <div className="compare-slot" style={{ left: `min(calc(${split * 100}% + 12px), calc(100% - 104px))`, right: 8 }}>
-                <div className="compare-tag glass">
+                <div className="compare-tag glass" data-tone="smoke">
                   <GlassPane />
                   {t('compareRight')} · {fmtKm(run.fine_grid.resolution_km, lang)} {lang === 'th' ? 'กม.' : 'km'}
                   {!narrow && <small>{lang === 'th' ? 'ภูมิประเทศ + ฟิสิกส์เขตร้อน' : 'terrain + tropical physics'}</small>}
@@ -655,86 +693,65 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
             flyTo(point, place.kind === 'province' ? 8 : 10);
           }} />
 
-          <div className="map-tools">
-              {canLocate && <LocateCta status={locateStatus} onLocate={() => locate()} />}
-              <button
-                type="button"
-                className="btn btn--icon-narrow"
-                aria-pressed={radarOn}
-                aria-label={t('radar')}
-                title={t('radar')}
-                onClick={() => setRadarOn((r) => !r)}
-              >
-                <GlassPane />
-                <Icon name="radar" />
-                <span className="btn-label">{t('radar')}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn--icon-narrow"
-                aria-pressed={airOn}
-                aria-label={lang === 'th' ? 'PM2.5 ตอนนี้ (สถานี Air4Thai)' : 'PM2.5 now (Air4Thai stations)'}
-                title={lang === 'th' ? 'PM2.5 ตอนนี้ (สถานี Air4Thai)' : 'PM2.5 now (Air4Thai stations)'}
-                onClick={() => setAirOn((on) => !on)}
-              >
-                <GlassPane />
-                <Icon name="air" />
-                <span className="btn-label">PM2.5</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn--icon-narrow"
-                aria-pressed={compare}
-                aria-label={compareLabel}
-                title={compareLabel}
-                onClick={() => setCompare((c) => !c)}
-              >
-                <GlassPane />
-                <Icon name="split" />
-                <span className="btn-label">{compareLabel}</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn--icon-narrow"
-                aria-pressed={gridOn || compare}
-                disabled={compare}
-                aria-label={gridLabel}
-                title={gridLabel}
-                onClick={toggleGrid}
-              >
-                <GlassPane />
-                <Icon name="grid" />
-                <span className="btn-label">{gridLabel}</span>
-              </button>
+          <div className="map-tools" data-tone="smoke" role="toolbar" aria-orientation="vertical" aria-label={lang === 'th' ? 'เครื่องมือแผนที่' : 'Map tools'}>
+            <GlassPane />
+            <div className="view-switch" role="radiogroup" aria-label={lang === 'th' ? 'มุมมองแผนที่' : 'Map view'}>
+              {([['2D', false], ['3D', true]] as const).map(([label, on]) => (
+                <button key={label} type="button" role="radio" aria-checked={three === on && !(on && compare)} disabled={on && compare} onClick={() => chooseView(on)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {canLocate && <LocateCta status={locateStatus} onLocate={() => locate()} />}
+            <Tool icon="radar" label={t('radar')} on={radarOn} onClick={() => setRadarOn((r) => !r)} />
+            <Tool icon="air" label={lang === 'th' ? 'PM2.5 ตอนนี้ (สถานี Air4Thai)' : 'PM2.5 now (Air4Thai stations)'} on={airOn} onClick={() => setAirOn((on) => !on)} />
+            <Tool icon="split" label={compareLabel} on={compare} onClick={() => setCompare((c) => !c)} />
+            <Tool icon="grid" label={gridLabel} on={gridOn || compare} disabled={compare} onClick={toggleGrid} />
+            {three && !compare && fineMap && 'setTerrain' in fineMap && <Compass map={fineMap} label={lang === 'th' ? 'หันกลับทิศเหนือ' : 'Turn north up'} />}
           </div>
 
           {loading && (
-            <div className="map-loading glass" role="status">
+            <div className="map-loading glass" role="status" data-tone="smoke">
               <GlassPane />
               <span className="spinner" /> {t('loading')}
             </div>
           )}
 
           <div className="map-bottom">
-            {radarOn && <RadarControl radar={radar} active={atNow} onSelect={onRadarSelect} />}
-            {!pmFrame && <Legend layer={layer} />}
-            {airOn && <AirLegend lang={lang} count={airStations?.length ?? null} forecast={pmFrame !== null} />}
-            <Timeline
-              run={run}
-              daily={layer.daily}
-              index={index}
-              nowIndex={nowIdx}
-              onChange={onTimeline}
-              playing={playing}
-              onPlaying={togglePlay}
-              label={radarTimeLabel}
-            />
+            <div className="map-keys" data-tone="smoke">
+              {radarOn && <RadarControl radar={radar} active={atNow} onSelect={onRadarSelect} />}
+              {!pmFrame && <Legend layer={layer} />}
+              {airOn && <AirLegend lang={lang} count={airStations?.length ?? null} forecast={pmFrame !== null} />}
+            </div>
+            <div className="tray glass">
+              <GlassPane />
+              <Timeline
+                run={run}
+                daily={layer.daily}
+                index={index}
+                nowIndex={nowIdx}
+                onChange={onTimeline}
+                playing={playing}
+                onPlaying={togglePlay}
+                label={radarTimeLabel}
+              />
+              <MetricsTray
+                run={run}
+                provinces={provinces}
+                dayIndex={day}
+                onPick={(p) => {
+                  setSelected({ lat: p.lat, lon: p.lon });
+                  flyTo({ lat: p.lat, lon: p.lon });
+                }}
+              />
+            </div>
           </div>
         </div>
 
         <aside
           ref={sheetRef}
           className="map-sidebar"
+          data-tone="smoke"
           data-open={selected ? 'true' : 'false'}
           data-peek={selected && peek ? 'true' : undefined}
           data-snap={selected ? snap : undefined}
@@ -751,11 +768,9 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
             />
           )}
           {selected ? (
-            <PointPanel point={selected} step={step} nowIndex={nowIdx} fineKm={run.fine_grid.resolution_km} coarseKm={run.coarse_grid.resolution_km} onClose={() => setSelected(null)} />
+            <PointPanel point={selected} step={step} nowIndex={nowIdx} fineKm={run.fine_grid.resolution_km} coarseKm={run.coarse_grid.resolution_km} map={fineMap} onClose={() => setSelected(null)} />
           ) : (
-            <>
-              <OverviewPanel run={run} dayIndex={day} />
-            </>
+            <OverviewPanel run={run} provinces={provinces} dayIndex={day} />
           )}
         </aside>
       </div>
@@ -763,6 +778,38 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
   );
 }
 
+/** One button of the map's toolbar; its name shows beside it on hover and focus. */
+function Tool({ icon, label, on, disabled, onClick }: { icon: IconName; label: string; on: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="tool" aria-pressed={on} aria-label={label} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} />
+      <span className="tool-tip" aria-hidden="true">{label}</span>
+    </button>
+  );
+}
+
+/** North of the turned map; a press turns it back. */
+function Compass({ map, label }: { map: MLMap | null; label: string }) {
+  const ref = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (!map) return;
+    const turn = () => ref.current && (ref.current.style.transform = `rotate(${-(map.getBearing?.() ?? 0)}deg)`);
+    turn();
+    map.on('rotate', turn);
+    return () => {
+      map.off('rotate', turn);
+    };
+  }, [map]);
+  return (
+    <button type="button" className="tool" aria-label={label} onClick={() => map?.easeTo({ bearing: 0, duration: 500 })}>
+      <svg ref={ref} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3.5 15.4 12H8.6L12 3.5Z" fill="var(--color-signal-live)" />
+        <path d="M12 20.5 8.6 12h6.8L12 20.5Z" fill="currentColor" opacity=".55" />
+      </svg>
+      <span className="tool-tip" aria-hidden="true">{label}</span>
+    </button>
+  );
+}
 
 const AIR_LEVELS: [string, string, string, string][] = [
   ['#3bccff', 'ดีมาก', 'Very good', 'คุณภาพอากาศดีมาก'],

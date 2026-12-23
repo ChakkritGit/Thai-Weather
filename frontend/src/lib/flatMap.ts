@@ -5,6 +5,8 @@
  * MapLibre call in those two files needs a counterpart here.
  */
 
+import { FlatRelief, PLACE as SHADE_PLACE, type View } from './flatRelief';
+
 type LngLat = { lng: number; lat: number };
 type LngLatInput = [number, number] | LngLat | { lon: number; lat: number };
 type Coords = [[number, number], [number, number], [number, number], [number, number]];
@@ -46,11 +48,18 @@ interface Layer {
   layout: Json;
 }
 
+export interface Insets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface FlatMapOptions {
   container: HTMLElement;
   style: { layers: { id: string; type: string; paint?: Json }[] };
   bounds: [number, number, number, number];
-  fitBoundsOptions?: { padding?: number };
+  fitBoundsOptions?: { padding?: number | Insets };
   maxBounds?: [[number, number], [number, number]];
   minZoom?: number;
   maxZoom?: number;
@@ -177,6 +186,7 @@ interface Overlay {
 }
 
 export class FlatMap {
+  private inset: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
   readonly touchZoomRotate = { disableRotation() {} };
   private readonly container: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -207,6 +217,8 @@ export class FlatMap {
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private moving = false;
   private zoomed = false;
+  private relief: FlatRelief | null = null;
+  private wantRelief = false;
   private isLoaded = false;
   private removed = false;
 
@@ -293,12 +305,13 @@ export class FlatMap {
   /** Fill layers only (all WeatherMap asks for): the topmost features under the point. */
   queryRenderedFeatures(point: { x: number; y: number }, o: { layers: string[] }) {
     const out: { id?: string | number; properties: Json; layer: { id: string } }[] = [];
-    this.worldTransform();
+    const at = this.unproject(point);
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const l of [...this.layers].reverse()) {
       if (!o.layers.includes(l.id) || l.type !== 'fill' || !this.visible(l)) continue;
       for (const f of this.sources.get(l.source!)?.features ?? []) {
         if (!f.path || (l.filter && !evaluate(l.filter, this.z, f.properties))) continue;
-        if (this.ctx.isPointInPath(f.path, point.x * this.dpr, point.y * this.dpr)) out.push({ id: f.id, properties: f.properties, layer: { id: l.id } });
+        if (this.ctx.isPointInPath(f.path, mercX(at.lng), mercY(at.lat))) out.push({ id: f.id, properties: f.properties, layer: { id: l.id } });
       }
     }
     return out;
@@ -359,13 +372,84 @@ export class FlatMap {
 
   project(c: LngLatInput) {
     const { lng, lat } = toLngLat(c);
+    if (this.relief) return this.relief.project(this.view(), mercX(lng), mercY(lat));
     const k = 2 ** this.z;
-    return { x: (mercX(lng) - this.cx) * k + this.w / 2, y: (mercY(lat) - this.cy) * k + this.h / 2 };
+    return { x: (mercX(lng) - this.cx) * k + this.ox, y: (mercY(lat) - this.cy) * k + this.oy };
   }
 
   unproject(p: { x: number; y: number }): LngLat {
-    const k = 2 ** this.z;
-    return { lng: lonOf(this.cx + (p.x - this.w / 2) / k), lat: latOf(this.cy + (p.y - this.h / 2) / k) };
+    if (this.relief) {
+      const [x, y] = this.relief.pick(this.view(), p.x, p.y);
+      return { lng: lonOf(x), lat: latOf(y) };
+    }
+    const [dx, dy] = this.step(p.x - this.ox, p.y - this.oy);
+    return { lng: lonOf(this.cx + dx), lat: latOf(this.cy + dy) };
+  }
+
+  /** The map around a place as a picture of its own size (lib/captureMap.ts), whatever the screen shows; `q` pixels a CSS pixel. */
+  async still(at: LngLat, zoom: number, width: number, height: number, q: number, down: number) {
+    const o: View = { cx: mercX(at.lng), cy: mercY(at.lat), z: zoom, w: width / q, h: height / q, ox: width / q / 2, oy: (height / q) * down };
+    if (this.relief) {
+      const p = this.relief.project(o, o.cx, o.cy);
+      return { canvas: await this.relief.still(o, q), x: p.x * q, y: p.y * q };
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const k = 2 ** zoom * q;
+    this.paint(canvas.getContext('2d')!, [k, 0, 0, k, o.ox * q - o.cx * k, o.oy * q - o.cy * k], width, height, q, 0, undefined, zoom);
+    return { canvas, x: o.ox * q, y: o.oy * q };
+  }
+
+  /** A step on the screen in world units. */
+  private step(x: number, y: number, z = this.z): [number, number] {
+    if (this.relief) return this.relief.step(z, x, y);
+    return [x / 2 ** z, y / 2 ** z];
+  }
+
+  private view(): View {
+    return { cx: this.cx, cy: this.cy, z: this.z, w: this.w, h: this.h, ox: this.ox, oy: this.oy };
+  }
+
+  /** The map as a relief model, or flat again. Its pictures load the first time; until then the map stays flat. */
+  setRelief(on: boolean) {
+    this.wantRelief = on;
+    if (!on) {
+      this.relief?.remove();
+      this.relief = null;
+      this.redraw();
+      return;
+    }
+    if (this.relief) return;
+    const relief = new FlatRelief(
+      (ctx, world, w, h, scale, turn, shade, z) => this.paint(ctx, world, w, h, scale, turn, shade, z),
+      () => {
+        for (const o of this.overlays) o.place(this);
+      },
+    );
+    relief.load().then(
+      () => {
+        if (this.removed || !this.wantRelief || this.relief) return relief.remove();
+        this.relief = relief;
+        this.canvas.after(relief.canvas);
+        this.redraw();
+      },
+      () => relief.remove(), // no pictures: it stays flat
+    );
+  }
+
+  /** Where the centre of the map sits: the middle of what the page's panels leave free. */
+  private get ox() {
+    return (this.w + this.inset.left - this.inset.right) / 2;
+  }
+
+  private get oy() {
+    return (this.h + this.inset.top - this.inset.bottom) / 2;
+  }
+
+  setPadding(p: Insets) {
+    this.inset = p;
+    this.redraw();
   }
 
   jumpTo(o: { center?: LngLatInput; zoom?: number }) {
@@ -395,13 +479,16 @@ export class FlatMap {
     if (this.fit && w && h) {
       // the first size the map gets: fit the starting bounds into it, as MapLibre's `bounds` option does
       const [west, south, east, north] = this.fit.bounds;
-      const pad = this.fit.fitBoundsOptions?.padding ?? 0;
+      const p = this.fit.fitBoundsOptions?.padding ?? 0;
+      const pad = typeof p === 'number' ? { left: p, top: p, right: p, bottom: p } : p;
       const bw = mercX(east) - mercX(west);
       const bh = mercY(south) - mercY(north);
-      const z = Math.log2(Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh));
+      const z = Math.log2(Math.min((w - pad.left - pad.right) / bw, (h - pad.top - pad.bottom) / bh));
       this.fit = null;
-      this.cx = (mercX(west) + mercX(east)) / 2;
-      this.cy = (mercY(north) + mercY(south)) / 2;
+      // the bounds go to the middle of their own room; setPadding() may have moved the map's middle there already
+      const { left, top, right, bottom } = this.inset;
+      this.cx = (mercX(west) + mercX(east)) / 2 - (pad.left - pad.right - left + right) / 2 / 2 ** z;
+      this.cy = (mercY(north) + mercY(south)) / 2 - (pad.top - pad.bottom - top + bottom) / 2 / 2 ** z;
       this.z = z;
     }
     this.constrain();
@@ -410,6 +497,7 @@ export class FlatMap {
 
   remove() {
     this.removed = true;
+    this.relief?.remove();
     this.stop();
     cancelAnimationFrame(this.frame);
     clearTimeout(this.settleTimer);
@@ -467,10 +555,10 @@ export class FlatMap {
     const b = this.limits;
     if (!b || !this.w) return;
     const k = 2 ** this.z;
-    const hw = this.w / 2 / k;
-    const hh = this.h / 2 / k;
-    this.cx = b.x1 - b.x0 <= 2 * hw ? (b.x0 + b.x1) / 2 : Math.min(b.x1 - hw, Math.max(b.x0 + hw, this.cx));
-    this.cy = b.y1 - b.y0 <= 2 * hh ? (b.y0 + b.y1) / 2 : Math.min(b.y1 - hh, Math.max(b.y0 + hh, this.cy));
+    const keep = (c: number, lo: number, hi: number, before: number, after: number) =>
+      hi - lo <= before + after ? (lo + before + hi - after) / 2 : Math.min(hi - after, Math.max(lo + before, c));
+    this.cx = keep(this.cx, b.x0, b.x1, this.ox / k, (this.w - this.ox) / k);
+    this.cy = keep(this.cy, b.y0, b.y1, this.oy / k, (this.h - this.oy) / k);
   }
 
   private place(center: LngLat | null, zoom: number) {
@@ -495,8 +583,8 @@ export class FlatMap {
   /** Zoom keeping the map point under (x, y) where it is. */
   private zoomAround(x: number, y: number, zoom: number, at = this.unproject({ x, y })) {
     const z = Math.min(this.maxZoom, Math.max(this.floorZoom(), zoom));
-    const k = 2 ** z;
-    this.placeWorld(mercX(at.lng) - (x - this.w / 2) / k, mercY(at.lat) - (y - this.h / 2) / k, z);
+    const [dx, dy] = this.step(x - this.ox, y - this.oy, z);
+    this.placeWorld(mercX(at.lng) - dx, mercY(at.lat) - dy, z);
   }
 
   private settle(delay: number) {
@@ -591,8 +679,8 @@ export class FlatMap {
       if (!pan) return;
       if (!pan.moved && Math.hypot(p.x - pan.x, p.y - pan.y) < TAP_SLOP_PX) return;
       pan.moved = true;
-      const k = 2 ** this.z;
-      this.placeWorld(pan.cx - (p.x - pan.x) / k, pan.cy - (p.y - pan.y) / k, this.z);
+      const [dx, dy] = this.step(p.x - pan.x, p.y - pan.y);
+      this.placeWorld(pan.cx - dx, pan.cy - dy, this.z);
       track.push({ t: e.timeStamp, ...p });
       if (track.length > 6) track.shift();
     };
@@ -635,10 +723,10 @@ export class FlatMap {
     };
     const leave = () => this.emit('mouseout');
     const key = (e: KeyboardEvent) => {
-      const k = 2 ** this.z;
-      const pan = (dx: number, dy: number) => {
+      const pan = (x: number, y: number) => {
         e.preventDefault();
-        const c = { lng: lonOf(this.cx + dx / k), lat: latOf(this.cy + dy / k) };
+        const [dx, dy] = this.step(x, y);
+        const c = { lng: lonOf(this.cx + dx), lat: latOf(this.cy + dy) };
         this.animate(c, this.z, 200);
       };
       if (e.key === 'ArrowLeft') pan(-100, 0);
@@ -676,8 +764,8 @@ export class FlatMap {
     const vx = (b.x - a.x) / dt;
     const vy = (b.y - a.y) / dt;
     if (Math.hypot(vx, vy) < 0.3) return this.settle(0);
-    const k = 2 ** this.z;
-    const c = { lng: lonOf(this.cx - (vx * 250) / k), lat: latOf(this.cy - (vy * 250) / k) };
+    const [dx, dy] = this.step(vx * 250, vy * 250);
+    const c = { lng: lonOf(this.cx - dx), lat: latOf(this.cy - dy) };
     this.animate(c, this.z, 450);
   }
 
@@ -685,8 +773,8 @@ export class FlatMap {
     const target = Math.min(this.maxZoom, zoom);
     const ll = this.unproject(p);
     // the centre that keeps the tapped point under the finger at the new zoom
-    const k = 2 ** target;
-    const c = { lng: lonOf(mercX(ll.lng) - (p.x - this.w / 2) / k), lat: latOf(mercY(ll.lat) - (p.y - this.h / 2) / k) };
+    const [dx, dy] = this.step(p.x - this.ox, p.y - this.oy, target);
+    const c = { lng: lonOf(mercX(ll.lng) - dx), lat: latOf(mercY(ll.lat) - dy) };
     this.animate(c, target, 300);
   }
 
@@ -713,43 +801,62 @@ export class FlatMap {
     return !(l.maxzoom !== undefined && this.z >= l.maxzoom);
   }
 
-  /** Zoom-0 world units to device pixels. */
-  private worldTransform() {
-    const k = 2 ** this.z * this.dpr;
-    this.ctx.setTransform(k, 0, 0, k, (this.w / 2) * this.dpr - this.cx * k, (this.h / 2) * this.dpr - this.cy * k);
+  private draw() {
+    if (!this.w || !this.h) return;
+    if (this.relief) {
+      // under the relief only the sea's colour, where a fast pan runs past the picture
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.ctx.fillStyle = String(this.getLayer('bg')?.paint['background-color'] ?? '#000');
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      this.relief.show(this.view(), this.moving ? Math.min(1, this.dpr) : Math.min(2, this.dpr), !this.moving);
+    } else {
+      const k = 2 ** this.z * this.dpr;
+      this.paint(this.ctx, [k, 0, 0, k, this.ox * this.dpr - this.cx * k, this.oy * this.dpr - this.cy * k], this.canvas.width, this.canvas.height, this.dpr, 0);
+    }
+    for (const o of this.overlays) o.place(this);
+    this.emit('render');
   }
 
-  private draw() {
-    const ctx = this.ctx;
-    if (!this.w || !this.h) return;
+  /** The layers onto a canvas: `world` takes zoom-0 world units to its pixels, `shade` lights a relief (lib/flatRelief.ts). */
+  private paint(ctx: CanvasRenderingContext2D, world: [number, number, number, number, number, number], width: number, height: number, scale: number, turn: number, shade?: CanvasImageSource, z = this.z) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const k = 2 ** this.z;
+    ctx.clearRect(0, 0, width, height);
+    const k = 2 ** z;
+    let lit = !shade;
     for (const l of this.layers) {
-      if (!this.visible(l)) continue;
+      if (!this.visible(l) || (shade && l.id === 'hillshade')) continue;
+      // the light falls on the ground and its colours, not on the lines over them
+      if (!lit && l.type === 'line') {
+        lit = true;
+        ctx.setTransform(...world);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'hard-light';
+        ctx.drawImage(shade!, SHADE_PLACE.x, SHADE_PLACE.y, SHADE_PLACE.w, SHADE_PLACE.h);
+        ctx.globalCompositeOperation = 'source-over';
+      }
       const src = l.source ? this.sources.get(l.source) : undefined;
       const paint = (name: string, fallback: unknown, f?: Feature) =>
-        evaluate(l.paint[name] ?? fallback, this.z, f?.properties, f?.id !== undefined ? this.states.get(l.source!)?.get(f.id) : undefined);
+        evaluate(l.paint[name] ?? fallback, z, f?.properties, f?.id !== undefined ? this.states.get(l.source!)?.get(f.id) : undefined);
       ctx.globalAlpha = 1;
       if (l.type === 'background') {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = String(paint('background-color', '#000'));
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.fillRect(0, 0, width, height);
       } else if (l.type === 'fill' && src) {
-        this.worldTransform();
+        ctx.setTransform(...world);
         ctx.globalAlpha = Number(paint('fill-opacity', 1));
         ctx.fillStyle = String(paint('fill-color', '#000'));
-        for (const f of src.features) if (f.path && (!l.filter || evaluate(l.filter, this.z, f.properties))) ctx.fill(f.path);
+        for (const f of src.features) if (f.path && (!l.filter || evaluate(l.filter, z, f.properties))) ctx.fill(f.path);
       } else if (l.type === 'line' && src) {
-        this.worldTransform();
+        ctx.setTransform(...world);
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         ctx.strokeStyle = String(paint('line-color', '#000'));
         ctx.globalAlpha = Number(paint('line-opacity', 1));
         if (!ctx.globalAlpha) continue;
         for (const f of src.features) {
-          if (!f.path || (l.filter && !evaluate(l.filter, this.z, f.properties))) continue;
+          if (!f.path || (l.filter && !evaluate(l.filter, z, f.properties))) continue;
           const width = Number(paint('line-width', 1, f));
           if (!(width > 0)) continue;
           ctx.lineWidth = width / k;
@@ -758,23 +865,31 @@ export class FlatMap {
       } else if (l.type === 'raster' && src?.image && src.coords) {
         const opacity = Number(paint('raster-opacity', 1));
         if (!opacity) continue;
-        this.worldTransform();
+        ctx.setTransform(...world);
         ctx.globalAlpha = opacity;
         ctx.imageSmoothingEnabled = paint('raster-resampling', 'linear') !== 'nearest';
         const [[west, north], , [east, south]] = src.coords;
         ctx.drawImage(src.image, mercX(west), mercY(north), mercX(east) - mercX(west), mercY(south) - mercY(north));
         ctx.imageSmoothingEnabled = true;
       } else if (l.type === 'symbol' && src) {
-        this.drawIcons(l, src, paint);
+        this.drawIcons(ctx, l, src, paint, world, width, height, scale, turn, z);
       }
     }
     ctx.globalAlpha = 1;
-    for (const o of this.overlays) o.place(this);
-    this.emit('render');
   }
 
-  private drawIcons(l: Layer, src: Source, paint: (name: string, fallback: unknown, f?: Feature) => unknown) {
-    const ctx = this.ctx;
+  private drawIcons(
+    ctx: CanvasRenderingContext2D,
+    l: Layer,
+    src: Source,
+    paint: (name: string, fallback: unknown, f?: Feature) => unknown,
+    [a, b, c0, d, e, f0]: [number, number, number, number, number, number],
+    width: number,
+    height: number,
+    scale: number,
+    turn: number,
+    z: number,
+  ) {
     const id = String(l.layout['icon-image'] ?? '');
     const ink = this.icons.get(id, String(paint('icon-color', '#000')));
     if (!ink) return;
@@ -783,13 +898,14 @@ export class FlatMap {
     ctx.globalAlpha = Number(paint('icon-opacity', 1));
     for (const f of src.features) {
       if (!f.pt) continue;
-      const p = this.project({ lng: lonOf(f.pt[0]), lat: latOf(f.pt[1]) });
-      if (p.x < -40 || p.y < -40 || p.x > this.w + 40 || p.y > this.h + 40) continue;
-      const size = Number(evaluate(l.layout['icon-size'] ?? 1, this.z, f.properties)) * ink.width;
-      const rot = (Number(evaluate(l.layout['icon-rotate'] ?? 0, this.z, f.properties)) * Math.PI) / 180;
-      const c = Math.cos(rot) * this.dpr;
-      const s = Math.sin(rot) * this.dpr;
-      ctx.setTransform(c, s, -s, c, p.x * this.dpr, p.y * this.dpr);
+      const x = a * f.pt[0] + c0 * f.pt[1] + e;
+      const y = b * f.pt[0] + d * f.pt[1] + f0;
+      if (x < -80 || y < -80 || x > width + 80 || y > height + 80) continue;
+      const size = Number(evaluate(l.layout['icon-size'] ?? 1, z, f.properties)) * ink.width;
+      const rot = ((Number(evaluate(l.layout['icon-rotate'] ?? 0, z, f.properties)) + turn) * Math.PI) / 180;
+      const c = Math.cos(rot) * scale;
+      const s = Math.sin(rot) * scale;
+      ctx.setTransform(c, s, -s, c, x, y);
       if (halo) {
         for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(halo, -size / 2 + dx * haloWidth, -size / 2 + dy * haloWidth, size, size);
       }

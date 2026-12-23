@@ -8,12 +8,13 @@ import { join } from 'node:path';
  * (ที่, พื้น, กระบี่) is lost.  HarfBuzz shapes the text like a browser does; each line becomes an
  * SVG image that satori places like any other element.
  */
-export type OgWeight = 400 | 700;
+/** Plex in two weights; 'figures' is the condensed face of the site's numbers (digits, °, % and – only). */
+export type OgWeight = 400 | 700 | 'figures';
 
 type HB = typeof import('harfbuzzjs');
 type Loaded = { hb: HB; font: InstanceType<HB['Font']>; upem: number; asc: number; desc: number };
 
-const FILES: Record<OgWeight, string> = { 400: 'IBMPlexSansThai-Regular.ttf', 700: 'IBMPlexSansThai-Bold.ttf' };
+const FILES: Record<OgWeight, string> = { 400: 'IBMPlexSansThai-Regular.ttf', 700: 'IBMPlexSansThai-Bold.ttf', figures: 'SofiaSansExtraCondensed-Digits.ttf' };
 const fonts = new Map<OgWeight, Promise<Loaded>>();
 
 function load(weight: OgWeight): Promise<Loaded> {

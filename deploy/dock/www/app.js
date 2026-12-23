@@ -6,6 +6,7 @@ import { roll } from './roll.js';
 import { LANG, LANGS, LOCALE, THEMES, setLang, setTheme, theme, tx } from './i18n.js';
 import { databaseView } from './database.js';
 import { cyberView } from './cyber.js';
+import { createStage, miniColumns } from './stage.js';
 
 const TOKEN_KEY = 'dock.jwt';
 const LIST_REFRESH_MS = 10_000;
@@ -545,10 +546,91 @@ function loginView(message = '') {
 }
 
 async function containersView(token) {
-  const body = h('div', {}, skelHeading('30%'), skelRows(4, { icon: true, side: 'dot' }), skelHeading('38%'), skelRows(3, { icon: true, side: 'dot' }));
+  const body = h('div', { class: 'list-groups' }, skelHeading('30%'), skelRows(4, { icon: true, side: 'dot' }), skelHeading('38%'), skelRows(3, { icon: true, side: 'dot' }));
   const meta = h('p', { class: 'meta' }, bone('62%', 13, 'skel'));
   const rows = new Map(); // container id → its row and the parts that change
   const sections = new Map(); // group → its section
+  // the 3D stage: a column per container, as high as the CPU or the memory it uses; the one you pick is told beside it
+  let metric = 'cpu';
+  let shown = { list: [], info: {} };
+  let picked = null; // null until you choose: the busiest one then
+  const stage = createStage((id) => { picked = id; drawFocus(); });
+  const cpuSum = h('span', {}, '–');
+  const cpuBig = h('p', { class: 'big' }, cpuSum, h('small', {}, '%'));
+  const notes = h('div', { class: 'now-notes' });
+  const parts = [[0, tx('ว่าง'), tx('ต่ำกว่า 1%')], [1, tx('ทำงาน'), '1–5%'], [5, tx('หนัก'), tx('เกิน 5%')]].map(([from, name, range]) => ({ from, count: h('b', {}, '–'), name, el: h('div', { class: 'share-part' }), range }));
+  for (const p of parts) p.el.append(h('i'), p.count, h('span', {}, `${p.name} · ${p.range}`));
+  const seg = h('div', { class: 'segmented', role: 'group', 'aria-label': tx('ความสูงของแท่ง') },
+    [['cpu', 'CPU'], ['mem', tx('แรม')]].map(([v, label]) => h('button', {
+      type: 'button', 'aria-pressed': String(v === metric),
+      onclick: (e) => {
+        metric = v;
+        for (const b of seg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+        drawStage();
+      },
+    }, label)));
+  const dots = () => h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => h('i')));
+  const mini = (label, cls = '') => {
+    const [value, unit, row] = [h('span', {}, '–'), h('small', {}), dots()];
+    const of = h('span', { class: 'mini-of' });
+    return { el: h('div', { class: `mini${cls}` }, h('p', {}, label, of), h('p', { class: 'big' }, value, unit), row), set(v, u, whole, share) {
+      setText(of, whole);
+      setNumber(value, v); setText(unit, u); [...row.children].forEach((d, i) => d.toggleAttribute('data-on', i < Math.round(share * 10))); } };
+  };
+  const memMini = mini(tx('แรมที่ใช้'), ' night');
+  const runMini = mini(tx('ทำงานอยู่'));
+  const busyBox = h('div', {});
+  const F = { ic: h('span', { class: 'focus-ic' }), name: h('h2', {}, ' '), sub: h('p', {}), cpu: h('span', {}, '–'), mem: h('dd', {}, '–'), up: h('dd', {}, '–'), ticks: h('div', { class: 'ticks', 'aria-hidden': 'true' }), open: h('a', {}, tx('เปิดดู')), logs: h('a', {}, 'Log') };
+  const focusCard = h('section', { class: 'focus-card', 'aria-label': tx('คอนเทนเนอร์ที่เลือก') },
+    h('div', { class: 'focus-head' }, F.ic, h('div', {}, F.name, F.sub)),
+    h('p', { class: 'big' }, F.cpu, h('small', {}, '% CPU')),
+    h('dl', {}, h('div', {}, h('dt', {}, tx('แรม')), F.mem), h('div', {}, h('dt', {}, tx('เปิดมาแล้ว')), F.up)),
+    F.ticks, h('p', { class: 'ticks-ends' }, h('span', {}, tx('1 ชั่วโมงก่อน')), h('span', {}, tx('ตอนนี้'))),
+    h('div', { class: 'focus-actions' }, F.open, F.logs));
+  const hourCard = h('section', { class: 'card hour-card', hidden: true }, h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, tx('CPU ทั้งเครื่อง')), h('span', { class: 'card-sub' }, tx('ย้อนหลัง 1 ชั่วโมง'))));
+  const deck = h('div', { class: 'deck' },
+    h('div', { class: 'board' },
+      h('div', { class: 'now' }, cpuBig, notes),
+      h('div', { class: 'share-bar', 'aria-label': tx('คอนเทนเนอร์แบ่งตาม CPU ที่ใช้'), role: 'group' }, parts.map((p) => p.el)),
+      h('section', { class: 'stage-card' }, h('div', { class: 'stage-head' }, h('h2', {}, tx('การใช้งานตอนนี้')), seg), stage.el)),
+    h('div', { class: 'board' }, h('div', { class: 'pair' }, memMini.el, runMini.el), h('section', { class: 'busiest' }, h('h2', {}, tx('ใช้เยอะสุดตอนนี้')), busyBox), hourCard),
+    focusCard);
+  const useOf = (id, k) => rows.get(id)?.use?.[k] ?? NaN;
+  const most = (k, least) => Math.max(least, ...shown.list.map((c) => useOf(c.Id, k)).filter(Number.isFinite));
+  function drawStage() {
+    // a quiet server must not look busy: full height is at least 5 % CPU, or 64 MB
+    const full = metric === 'cpu' ? most('cpu', 5) : most('mem', 64 * 1048576);
+    stage.update(
+      groupContainers(shown.list).flatMap(([group, cs]) => cs.map((c) => ({ id: c.Id, name: nameOf(c), group, tone: stateOf(c).cls }))),
+      (id) => useOf(id, metric) / full,
+      (id) => { const v = useOf(id, metric); return Number.isFinite(v) ? (metric === 'cpu' ? fmtPct(v) : fmtBytes(v)) : ''; });
+    // the four that use most of what the columns show
+    const busy = shown.list.filter((c) => Number.isFinite(useOf(c.Id, metric))).sort((a, b) => useOf(b.Id, metric) - useOf(a.Id, metric)).slice(0, 4);
+    busyBox.replaceChildren(...busy.map((c) => h('button', { type: 'button', class: 'busy', 'data-id': c.Id, onclick: () => { picked = c.Id; drawFocus(); } },
+      h('span', { class: 'busy-ic' }, icon('box')), h('span', { class: 'busy-main' }, h('b', {}, nameOf(c)), h('span', {}, serviceOf(c).group)),
+      h('span', { class: 'busy-use' }, metric === 'cpu' ? fmtPct(useOf(c.Id, 'cpu')) : fmtBytes(useOf(c.Id, 'mem'))))));
+    drawFocus();
+  }
+  let hour = null; // the last hour of every container, from dock-metrics
+  function drawFocus() {
+    const c = shown.list.find((x) => x.Id === picked) ?? shown.list.reduce((a, x) => (!a || (useOf(x.Id, 'cpu') || 0) > (useOf(a.Id, 'cpu') || 0) ? x : a), null);
+    if (!c) return;
+    stage.pick(c.Id);
+    for (const b of busyBox.children) b.setAttribute('aria-pressed', String(b.dataset.id === c.Id));
+    if (F.name.dataset.id !== c.Id) { F.name.dataset.id = c.Id; F.ic.replaceChildren(brandIcon(serviceOf(c).brand)); }
+    setText(F.name, nameOf(c));
+    setText(F.sub, `${serviceOf(c).group} · ${stateOf(c).label}`);
+    const cpu = useOf(c.Id, 'cpu');
+    setNumber(F.cpu, Number.isFinite(cpu) ? fmtPct(cpu).slice(0, -1) : '–');
+    setNumber(F.mem, fmtBytes(useOf(c.Id, 'mem')));
+    const since = startedAt.get(c.Id);
+    setText(F.up, c.State === 'running' && since ? upFor((Date.now() - since) / 1000) : '–');
+    F.open.setAttribute('href', `#/c/${c.Id}`);
+    F.logs.setAttribute('href', `#/c/${c.Id}`);
+    const past = (hour?.containers?.[c.Id.slice(0, 12)]?.cpu ?? []).slice(-60);
+    const top = Math.max(1, ...past.filter(Number.isFinite));
+    F.ticks.replaceChildren(...Array.from({ length: 60 }, (_, i) => h('i', { style: `height:${Math.max(7, ((past[i + past.length - 60] ?? 0) / top) * 100).toFixed(0)}%` })));
+  }
   const load = async () => {
     const [list, info] = await Promise.all([docker('/containers/json?all=1'), docker('/info')]);
     if (token !== viewToken) return;
@@ -585,10 +667,11 @@ async function containersView(token) {
           const dot = h('span', {});
           const sub = h('span', { class: 'row-sub' });
           const side = h('span', { class: 'row-side' }, h('b', {}), h('span', {}));
+          const bars = miniColumns();
           // the service's icon leads the row; the state dot follows the name
           r = { el: h('a', { class: 'row', href: `#/c/${c.Id}` }, leadIcon(serviceOf(c).brand),
             h('span', { class: 'row-main' }, h('span', { class: 'row-title name-with-ic' }, h('span', { class: 'name-text' }, nameOf(c)), dot), sub),
-            side, icon('chev', 'chev')), dot, sub, cpu: side.firstChild, mem: side.lastChild };
+            bars.el, side, icon('chev', 'chev')), dot, sub, bars, cpu: side.firstChild, mem: side.lastChild };
           rows.set(c.Id, r);
         }
         if (r.dot.getAttribute('class') !== `dot ${st.cls}`) r.dot.setAttribute('class', `dot ${st.cls}`);
@@ -596,7 +679,8 @@ async function containersView(token) {
         r.c = c; r.st = st;
         const started = c.State === 'running' ? startedAt.get(c.Id) : null;
         setText(r.sub, `${st.label} · ${started ? runningSince(started) : statusText(c.Status)}`);
-        if (c.State !== 'running') { setText(r.cpu, ''); setText(r.mem, ''); }
+        r.bars.el.toggleAttribute('hidden', c.State !== 'running');
+        if (c.State !== 'running') { r.use = null; setText(r.cpu, ''); setText(r.mem, ''); }
         if (sec.list.children[i] !== r.el) sec.list.insertBefore(r.el, sec.list.children[i] ?? null); // moves only what is out of place
       });
       while (sec.list.children.length > cs.length) sec.list.lastChild.remove();
@@ -605,16 +689,42 @@ async function containersView(token) {
     for (const [id, r] of rows) if (!seen.has(id)) { r.el.remove(); rows.delete(id); }
     order.forEach((el, i) => { if (body.children[i] !== el) body.insertBefore(el, body.children[i] ?? null); });
     while (body.children.length > order.length) body.lastChild.remove();
+    shown = { list, info };
+    drawStage();
     // usage per running container (one-shot samples, in parallel); the old numbers stay until the new ones arrive
     await Promise.all(running.map(async (c) => {
       const u = await stats(c.Id);
       const r = rows.get(c.Id);
       if (token !== viewToken || !u || !r) return;
+      r.use = u;
       setNumber(r.cpu, fmtPct(u.cpu));
       setNumber(r.mem, fmtBytes(u.mem));
     }));
+    if (token !== viewToken) return;
+    const sum = (k) => list.reduce((a, c) => a + (Number.isFinite(useOf(c.Id, k)) ? useOf(c.Id, k) : 0), 0);
+    setNumber(cpuSum, fmtPct(sum('cpu') / info.NCPU).slice(0, -1));
+    notes.replaceChildren(h('span', {}, h('b', {}, tx('CPU รวมทุกคอนเทนเนอร์'))), h('span', {}, tx('จากทั้งหมด {0} คอร์', info.NCPU)), h('span', {}, tx('อัปเดตทุก {0} วินาที', LIST_REFRESH_MS / 1000)));
+    const [memNumber, memUnit] = fmtBytes(sum('mem')).split(' ');
+    memMini.set(memNumber, memUnit, tx('จาก {0}', fmtBytes(info.MemTotal)), sum('mem') / info.MemTotal);
+    runMini.set(String(running.length), '', tx('จาก {0}', list.length), running.length / list.length);
+    for (const [i, p] of parts.entries()) {
+      const n = running.filter((c) => { const v = useOf(c.Id, 'cpu'); return v >= p.from && v < (parts[i + 1]?.from ?? Infinity); }).length;
+      setText(p.count, String(n));
+      p.el.style.setProperty('flex-grow', String(Math.max(0.4, n)));
+      p.el.toggleAttribute('data-none', !n);
+    }
+    const [cpuFull, memFull] = [most('cpu', 5), most('mem', 64 * 1048576)];
+    for (const r of rows.values()) r.bars.set((r.use?.cpu ?? NaN) / cpuFull, (r.use?.mem ?? NaN) / memFull);
+    drawStage();
   };
-  shell(topBar(tx('คอนเทนเนอร์'), { onRefresh: load }), meta, body, tabs('#/containers'));
+  shell(topBar(tx('คอนเทนเนอร์'), { onRefresh: load }), meta, deck, body, tabs('#/containers'));
+  metrics('1h').then((mx) => { if (token !== viewToken) return;
+    hour = mx;
+    drawFocus();
+    hourCard.hidden = false;
+    const { cpu_user: user = [], cpu_system: system = [] } = mx.host ?? {};
+    mkChart(hourCard, { times: mx.times, step: mx.step, kind: 'area', height: 150, label: tx('CPU ทั้งเครื่อง'), format: (v) => fmtPct(v), series: [{ name: 'CPU', color: 'var(--lit)', values: user.map((v, i) => (v === null ? null : v + (system[i] ?? 0))) }] });
+  }).catch(() => {}); // extra: the page works without it
   await load();
   if (token !== viewToken) return; // navigated away while loading: do not start a timer for an old view
   timer = setInterval(() => document.visibilityState === 'visible' && load().catch(handleError), LIST_REFRESH_MS);

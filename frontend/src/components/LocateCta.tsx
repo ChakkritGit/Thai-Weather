@@ -2,7 +2,6 @@
 
 import { useId } from 'react';
 import { useT } from '../i18n';
-import { GlassPane } from './GlassPane';
 import { Icon } from './Icon';
 
 export type LocateStatus = 'idle' | 'locating' | 'denied' | 'failed';
@@ -24,16 +23,15 @@ export function LocateCta({
     <div className="map-locate">
       <button
         type="button"
-        className="btn btn--icon"
+        className="tool"
         onClick={onLocate}
         disabled={busy}
         aria-label={t('locateCta')}
-        title={t('locateCta')}
         aria-busy={busy}
         aria-describedby={hintId}
       >
-        <GlassPane />
         {busy ? <span className="spinner" /> : <Icon name="locate" />}
+        <span className="tool-tip" aria-hidden="true">{t('locateCta')}</span>
       </button>
       <span className={error ? 'map-locate-error glass' : 'sr-only'} id={hintId} role={error ? 'alert' : 'status'}>
         {hint}

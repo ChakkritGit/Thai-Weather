@@ -3,7 +3,6 @@
 import type { RunMeta } from '../lib/api';
 import { fmtDay, fmtStep, nearestStep, thaiDate, thaiHour } from '../lib/format';
 import { useT } from '../i18n';
-import { GlassPane } from './GlassPane';
 import { Icon } from './Icon';
 import { ScrubRange } from './ScrubRange';
 
@@ -27,9 +26,8 @@ export function Timeline({ run, daily, index, nowIndex, onChange, playing, onPla
 
   if (daily) {
     return (
-      <div className="timeline glass">
-        <GlassPane />
-        <Icon name="drop" style={{ width: 20, height: 20, margin: '0 8px' }} />
+      <div className="timeline">
+          <Icon name="drop" style={{ width: 20, height: 20, margin: '0 8px' }} />
         <div className="day-tabs" role="radiogroup" aria-label={t('daily')}>
           {run.days.map((d, i) => (
             <button key={d.date} type="button" className="chip" role="radio" aria-checked={i === index} onClick={() => onChange(i)}>
@@ -43,12 +41,14 @@ export function Timeline({ run, daily, index, nowIndex, onChange, playing, onPla
   }
 
   const nowIdx = nowIndex ?? nearestStep(run.times);
-  const midnights = run.times.map((tm, i) => (i > 0 && thaiHour(tm) === 0 ? i : -1)).filter((i) => i >= 0);
+  // places on the ruler, clear of both ends by half the thumb (base.css .range: 20 px)
+  const at = (i: number) => `calc(10px + (100% - 20px) * ${(i / Math.max(1, n - 1)).toFixed(4)})`;
+  const hours = run.times.map(thaiHour);
+  const midnights = hours.flatMap((h, i) => (i > 0 && h === 0 ? [i] : []));
   // the first (partial) day keeps its label only when there is room before the next day's
-  const dayStarts = midnights.length && midnights[0] / Math.max(1, run.times.length - 1) < 0.12 ? midnights : [0, ...midnights];
+  const dayStarts = midnights.length && midnights[0] / Math.max(1, n - 1) < 0.12 ? midnights : [0, ...midnights];
   return (
-    <div className="timeline glass">
-      <GlassPane />
+    <div className="timeline">
       <button
         type="button"
         className="timeline-play"
@@ -68,13 +68,19 @@ export function Timeline({ run, daily, index, nowIndex, onChange, playing, onPla
             <span className="now-chip">{t('now')}</span>
           )}
         </div>
-        <ScrubRange max={n - 1} value={index} onChange={onChange} aria-label={t('time')} aria-valuetext={fmtStep(run.times[index], lang)} />
-        <div className="timeline-days" aria-hidden="true">
-          {dayStarts.map((i) => (
-            <span key={i} style={{ left: `calc(${(i / (n - 1)) * 100}% )` }}>
-              {fmtDay(thaiDate(run.times[i]), lang)}
-            </span>
-          ))}
+        <div className="ruler">
+          <div className="ruler-ticks" aria-hidden="true">
+            {hours.map((h, i) => (
+              <i key={i} data-major={h % 6 === 0 || undefined} data-day={dayStarts.includes(i) || undefined} data-past={i < nowIdx || undefined} style={{ left: at(i) }}>
+                {h % 6 === 0 && !dayStarts.includes(i) && i > 0 && <span>{String(h).padStart(2, '0')}</span>}
+              </i>
+            ))}
+            {dayStarts.filter((i) => i / n < 0.9).map((i) => (
+              <b key={i} style={{ left: at(i) }}>{fmtDay(thaiDate(run.times[i]), lang)}</b>
+            ))}
+            <em style={{ left: at(nowIdx) }} />
+          </div>
+          <ScrubRange className="range ruler-range" max={n - 1} value={index} onChange={onChange} aria-label={t('time')} aria-valuetext={fmtStep(run.times[index], lang)} />
         </div>
       </div>
     </div>

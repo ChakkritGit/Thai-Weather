@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Map as MLMap } from 'maplibre-gl';
 import { api, type ForecastResponse, type PointForecast } from '../lib/api';
+import { hourPicture } from '../lib/condition';
 import { categorise } from '../lib/color';
-import { compass, fmtDay, fmtKm, fmtNum, fmtStep } from '../lib/format';
+import { compass, fmtDateTime, fmtDay, fmtKm, fmtNum, fmtStep, thaiHour } from '../lib/format';
+import { paths, provinceSlug } from '../lib/paths';
+import { shareStamp } from '../lib/shareTime';
 import { radarRainChance, rainClassPhrase } from '../lib/nowcastText';
 import { useNowcast } from '../lib/useNowcast';
 import { useT } from '../i18n';
@@ -16,6 +20,7 @@ import { ChartLegend, TimeSeriesChart } from './TimeSeriesChart';
 import type { MapPoint } from './WeatherMap';
 import { Num } from './Num';
 import { ConditionIcon } from './ConditionIcon';
+import { ShareSheet, type Shared } from './ShareSheet';
 import { DetailsGrid, TenDay, hourAt } from './ExtendedForecast';
 import { loadAirForecast, pmAt } from '../lib/pmField';
 import type { AirForecast } from '../lib/api';
@@ -27,10 +32,15 @@ interface Props {
   /** resolutions of the two grids in km (from the run) */
   fineKm: number;
   coarseKm: number;
+  /** the map the story's picture is taken from */
+  map: MLMap | null;
   onClose: () => void;
 }
 
-export function PointPanel({ point, step, nowIndex, fineKm, coarseKm, onClose }: Props) {
+/** The story's zoom: about 100 km across. */
+const STORY_ZOOM = 8;
+
+export function PointPanel({ point, step, nowIndex, fineKm, coarseKm, map, onClose }: Props) {
   const { t, lang, pick } = useT();
   const [forecast, setForecast] = useState<{ lat: number; lon: number; data: PointForecast | null; error: string | null } | null>(null);
   const [view, setView] = useState<'chart' | 'table'>('chart');
@@ -129,6 +139,35 @@ export function PointPanel({ point, step, nowIndex, fineKm, coarseKm, onClose }:
   const pmUg = i !== nowIndex && airField ? pmAt(airField, data.times[i], point.lat, point.lon) : null;
   const pmForecast = pmUg === null ? null : { ug: pmUg, time: data.times[i] };
 
+  const slug = loc.province && provinceSlug(loc.province);
+  const stamp = shareStamp(data.times[i]);
+  const shared: Shared | null = slug && map ? {
+    name: `${slug}-${stamp}`,
+    title,
+    // the province, not the point: a link to where someone stands is not for a group chat
+    path: `${paths.province(loc.province!)}?t=${stamp}`,
+    card: `/og/province/${slug}?t=${stamp}`,
+    story: async () => {
+      const [{ captureMap }, { drawStory, STORY }] = await Promise.all([import('../lib/captureMap'), import('../lib/story')]);
+      const guess = hourPicture(f, data.times, i);
+      const sky = hour ? hour.condition : { code: guess.code, night: guess.night, label_th: guess.th, label_en: guess.en };
+      const th = lang === 'th';
+      return drawStory(await captureMap(map, point, STORY_ZOOM, STORY.width, STORY.height), {
+        place: title,
+        when: `${fmtDateTime(data.times[i], lang)}${th ? ' น.' : ''}`,
+        temp: f.temp[i],
+        sky: { picture: `${sky.code}${sky.night ? '-night' : ''}`, label: th ? sky.label_th : sky.label_en },
+        stats: [
+          { label: t('chanceOfRain'), value: `${fmtNum(popAdjusted ? radarPop!.value : f.pop[i], 0)}%` },
+          { label: t('heatIndex'), value: `${fmtNum(f.heat[i], 0)}°` },
+          { label: t('humidity'), value: `${fmtNum(f.rh[i], 0)}%` },
+        ],
+        hours: { temp: f.temp.slice(i, i + 24), from: thaiHour(data.times[i]) },
+        brand: t('brand'),
+      });
+    },
+  } : null;
+
   const parts = [
     { key: 'lapse', label: t('lapse'), v: comps.lapse[i] },
     { key: 'valley', label: t('valley'), v: comps.valley[i] },
@@ -142,6 +181,7 @@ export function PointPanel({ point, step, nowIndex, fineKm, coarseKm, onClose }:
       <PanelHead
         title={title}
         subtitle={`${loc.lat.toFixed(2)}°N ${loc.lon.toFixed(2)}°E · ${t('elevation')} ${loc.elevation} ${lang === 'th' ? 'ม.' : 'm'}`}
+        action={shared && <ShareSheet shared={shared} className="icon-btn" />}
         onClose={onClose}
         closeLabel={t('close')}
       />
@@ -371,11 +411,13 @@ function Stat({ label, value, unit, sub, note }: { label: string; value: string;
 export function PanelHead({
   title,
   subtitle,
+  action,
   onClose,
   closeLabel,
 }: {
   title: string;
   subtitle?: string;
+  action?: ReactNode;
   onClose?: () => void;
   closeLabel?: string;
 }) {
@@ -385,6 +427,7 @@ export function PanelHead({
         <h2>{title}</h2>
         {subtitle && <p className="muted" style={{ fontSize: 'var(--font-size-xs)' }}>{subtitle}</p>}
       </div>
+      {action}
       {onClose && (
         <button type="button" className="icon-btn" onClick={onClose} aria-label={closeLabel}>
           <Icon name="close" />

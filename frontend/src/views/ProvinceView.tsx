@@ -2,12 +2,16 @@
 
 import Link from 'next/link';
 import type { ProvinceDetail } from '../lib/api';
-import { coverageNote } from '../lib/alertText';
+import { coverageNote, maxSeverity, tierInfo } from '../lib/alertText';
 import { forecastSentence } from '../lib/forecastText';
-import { fmtDay, fmtKm, nearestStep } from '../lib/format';
-import { paths } from '../lib/paths';
+import { hourPicture } from '../lib/condition';
+import { fmtDateTime, fmtDay, fmtKm, fmtNum, nearestStep, thaiDate, thaiHour } from '../lib/format';
+import { paths, provinceSlug } from '../lib/paths';
+import { shareStamp } from '../lib/shareTime';
 import { useT } from '../i18n';
+import { ConditionIcon } from '../components/ConditionIcon';
 import { Icon } from '../components/Icon';
+import { ShareSheet, type Shared } from '../components/ShareSheet';
 import { AlertBadge } from '../components/SeverityBadge';
 import { TimeSeriesChart } from '../components/TimeSeriesChart';
 
@@ -21,12 +25,66 @@ export function ProvinceView({ data, regionName, fineKm, coarseKm }: { data: Pro
   const globalCells = fineKm && coarseKm
     ? Math.max(1, Math.round(data.cells / (coarseKm / fineKm) ** 2))
     : null;
+  const th = lang === 'th';
+  const slug = provinceSlug(data);
+  const stamp = shareStamp(data.times[now]);
+  const sky = hourPicture(data.hourly, data.times, now);
+  const today = data.days.find((d) => d.date === thaiDate(data.times[now])) ?? data.days[0];
+  const sev = maxSeverity(today.alerts) as 0 | 1 | 2 | 3;
+  const when = `${fmtDateTime(data.times[now], lang)}${th ? ' น.' : ''}`;
+  const relief = `/clay/provinces/${slug}.jpg`;
+  const figures = [
+    { label: th ? 'ต่ำสุด–สูงสุด' : 'Low–high', value: `${fmtNum(today.tmin, 0)}–${fmtNum(today.tmax, 0)}°` },
+    { label: t('chanceOfRain'), value: `${fmtNum(data.hourly.pop[now], 0)}%` },
+    { label: t('heatIndex'), value: `${fmtNum(data.hourly.heat[now], 0)}°` },
+  ];
+  const shared: Shared = {
+    name: `${slug}-${stamp}`,
+    title: pick(data),
+    path: `${paths.province(data)}?t=${stamp}`,
+    card: `/og/province/${slug}?t=${stamp}`,
+    story: async () =>
+      (await import('../lib/story')).drawStory(relief, {
+        place: pick(data),
+        when,
+        temp: data.hourly.temp[now],
+        sky: { picture: `${sky.code}${sky.night ? '-night' : ''}`, label: th ? sky.th : sky.en },
+        stats: figures,
+        hours: { temp: data.hourly.temp.slice(now, now + 24), from: thaiHour(data.times[now]) },
+        alert: sev ? { severity: sev, text: th ? `เตือนภัย${tierInfo(sev, lang).name}` : tierInfo(sev, lang).name } : undefined,
+        brand: t('brand'),
+      }),
+  };
   return (
     <div className="page">
       <div className="page-inner" style={{ maxWidth: 820 }}>
         <nav className="muted" style={{ fontSize: 'var(--font-size-sm)' }} aria-label="breadcrumb">
           <Link href={paths.provinces}>{t('navProvinces')}</Link> › {regionName}
         </nav>
+        <section className="province-hero" data-tone="smoke" aria-label={th ? 'ตอนนี้' : 'Now'}>
+          <img className="province-relief" src={relief} width={1080} height={1080} alt="" />
+          <div className="province-now">
+            <p className="province-when">{when}</p>
+            <p className="province-name">{pick(data)}</p>
+            <div className="province-temp">
+              <span className="province-figure">{fmtNum(data.hourly.temp[now], 0)}°</span>
+              <span className="province-sky">
+                <ConditionIcon code={sky.code} night={sky.night} size={64} />
+                {th ? sky.th : sky.en}
+              </span>
+            </div>
+            <dl className="province-stats">
+              {figures.map((s) => (
+                <div key={s.label}>
+                  <dt>{s.label}</dt>
+                  <dd>{s.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <ShareSheet shared={shared} label={th ? 'แชร์' : 'Share'} className="btn btn--primary" />
+          </div>
+        </section>
+
         <header className="page-head">
           <h1>
             {lang === 'th' ? 'พยากรณ์อากาศ' : 'Weather forecast · '}

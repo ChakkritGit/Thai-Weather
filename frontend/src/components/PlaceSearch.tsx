@@ -80,7 +80,7 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) 
   };
 
   return (
-    <div className="place-search" role="search" aria-label={label}
+    <div className="place-search" data-tone="smoke" role="search" aria-label={label}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <form className="place-search-field glass" onSubmit={(e) => {
         e.preventDefault();

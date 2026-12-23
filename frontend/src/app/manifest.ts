@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/map',
     scope: '/',
     display: 'standalone',
-    background_color: '#f4f7fa', // --color-bg-canvas
-    theme_color: '#006ea6', // brand blue, same as the viewport themeColor
+    background_color: '#eae3da', // --color-bg-canvas
+    theme_color: '#eae3da', // the header's ground, same as the viewport themeColor
     categories: ['weather'],
     // opaque, full-bleed squares (iOS masks them; transparent corners made it fall back to a letter tile)
     icons: [

@@ -1,30 +1,32 @@
 import type { PointForecast } from '@/lib/api';
-import { fmtStep, nearestStep } from '@/lib/format';
+import { hourPicture } from '@/lib/condition';
+import { fmtDateTime, nearestStep, thaiHour } from '@/lib/format';
 import { DEFAULT_CARD, ogImage } from '@/lib/og';
-import { thaiPlace } from '@/lib/seo';
+import { provinceSlug } from '@/lib/paths';
 import { parsePoint } from '@/lib/push';
 import { fromApi } from '@/lib/server';
 
-/** Link preview for a shared map point (/?lat=…&lon=…): the forecast for the next hours at that spot. */
+/** Link preview for a shared map point (/map?lat=…&lon=…): the forecast at that spot, over its province. */
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const pt = parsePoint(q.get('lat') ?? undefined, q.get('lon') ?? undefined);
   const d = pt ? await fromApi<PointForecast>(`/api/v1/point?lat=${pt.lat.toFixed(4)}&lon=${pt.lon.toFixed(4)}`, 900) : null;
   if (!pt || !d) return ogImage(DEFAULT_CARD, 300);
   const i = nearestStep(d.times);
-  const next = (k: keyof PointForecast['fine']) => d.fine[k].slice(i, i + 4);
-  const pop = Math.max(...next('pop'));
-  const place = d.location.province ? thaiPlace(d.location.province.name_th) : 'จุดที่เลือก';
+  const pop = Math.max(...d.fine.pop.slice(i, i + 3));
+  const { province, elevation } = d.location;
   return ogImage(
     {
-      eyebrow: `พยากรณ์ ณ จุดนี้ · ${fmtStep(d.times[i], 'th')}`,
-      title: place,
-      subtitle: `${d.location.lat.toFixed(2)}°N ${d.location.lon.toFixed(2)}°E · สูง ${Math.round(d.location.elevation)} ม.`,
+      picture: province ? provinceSlug(province) : undefined,
+      title: province ? province.name_th : 'จุดที่เลือก',
+      subtitle: `${d.location.lat.toFixed(2)}°N ${d.location.lon.toFixed(2)}°E · ${fmtDateTime(d.times[i], 'th')} น.`,
+      now: { temp: d.fine.temp[i], sky: hourPicture(d.fine, d.times, i) },
       stats: [
-        { label: 'อุณหภูมิ', value: `${Math.round(d.fine.temp[i])}°C` },
-        { label: 'โอกาสฝน 3 ชม.', value: `${Math.round(pop)}%` },
-        { label: 'ดัชนีความร้อน', value: `${Math.round(Math.max(...next('heat')))}°C` },
+        { label: 'ฝนใน 3 ชม.', value: `${Math.round(pop)}%` },
+        { label: 'ดัชนีความร้อน', value: `${Math.round(d.fine.heat[i])}°` },
+        { label: 'ม. จากระดับน้ำทะเล', value: String(Math.round(elevation)) },
       ],
+      hours: { temp: d.fine.temp.slice(i, i + 24), from: thaiHour(d.times[i]) },
     },
     900,
   );
