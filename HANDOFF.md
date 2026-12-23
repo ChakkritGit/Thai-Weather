@@ -405,17 +405,24 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
-### Drive Music in 3D (live); the portfolio's new design as a desk (preview only) (2026-12-23, Claude)
+### Drive Music in 3D (live); the portfolio's desk in 3D (on trial until 2026-12-26 14:00) (2026-12-23, Claude)
 
 - **Drive Music** 517bbce and 685d4d3, live: Now Playing is a record player in CSS 3D (`components/three/`), no WebGL. The
   tonearm rests beside the record while nothing plays, and lifts, swings and lowers as a track starts (`Tonearm.tsx`);
   the title's box has a fixed height, so the controls stay put. Way back: revert those two (before them `e5d0fab`).
   Safari's engine sorts 3D planes by their middles and tears them while a plane's 3D transform moves: every plane there is
   the same size (`inset: 0`) and only 2D transforms inside a plane are animated.
-- **Portfolio**, branch `redesign-3d` of WebProfile (not on `main`, not live until the owner says so): a completely new
-  design, the site as the owner's desk. The home page is one 3D desk whose camera moves with the scroll (three.js, all
-  models from code, `components/desk/`); without WebGL (the owner's iPhone in Lockdown Mode) pictures of the same desk play
-  like a film (`public/desk/`, made by `scripts/desk-pictures.mjs`; run it again after changing the desk or its books).
+- **The trial**: the owner asked to have the 3D look on chakkritton.com for 2 or 3 days and then go back. Both looks run
+  side by side on the live database (`apps-portfolio-*` from `main`, `apps-portfolio-3d-1` from `redesign-3d`) and
+  `deploy/apps/portfolio-look.sh` says which one the domain shows: `status`, `classic`, `3d --until '2026-12-26 14:00'`,
+  and `build` after a push to the branch (only `main` deploys by itself). `portfolio-look-classic.timer` goes back by
+  itself; tried on 12-23, 60 of 60 requests answered during the switches. The switch is one line that nginx reads
+  (`/data/nginx/custom/portfolio_look.conf`, included by `hardening/npm-server_proxy.conf`).
+- **Portfolio**, branch `redesign-3d` of WebProfile (not on `main`): a completely new design, the site as the owner's desk. The home page is one 3D desk whose camera moves with the scroll (three.js, all
+  models from code, `components/desk/`); without WebGL (the owner's iPhone in Lockdown Mode) pictures of the same desk go
+  with the scroll, each bent towards the next (`film.ts`, a worker decodes them; `public/desk/`, made by
+  `scripts/desk-pictures.mjs`; run it again after changing the desk or its books). The scene is made once a visit and kept
+  between pages, its shaders compiled while the pictures show. The phone on the desk has the visitor's time.
   Styles: `app/desk.css`. Unused there and to be deleted once it is approved: the old intro and its backdrops, the splash,
   the loupe, the panels' glass and its page copy. The studio's intro backdrop does nothing in it; a corner radius of 0
   means the design's own 18 px.
