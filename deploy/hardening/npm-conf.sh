@@ -80,10 +80,10 @@ case "${1:?test or apply}" in
   test) try ;;
   apply)
     try || { echo "nothing was changed in the live nginx" >&2; exit 1; }
-    live() { docker exec -i $NPM "$@"; }
+    live() { docker exec $NPM "$@"; }
     for f in http_top server_proxy; do
       live cp "$DIR/$f.conf" "$DIR/$f.before"
-      live tee "$DIR/$f.conf" < "npm-$f.conf" >/dev/null
+      docker exec -i $NPM tee "$DIR/$f.conf" < "npm-$f.conf" >/dev/null
     done
     if live nginx -t; then
       live nginx -s reload
