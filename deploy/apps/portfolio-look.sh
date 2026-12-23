@@ -4,7 +4,7 @@
 # ../hardening/npm-server_proxy.conf includes, so a switch takes a second, builds nothing and drops no request.
 #
 #   portfolio-look.sh build                        build the branch and start or update its container; visitors see nothing of it
-#   portfolio-look.sh 3d [--until '<date time>']   show it, and go back by itself at that time (Bangkok)
+#   portfolio-look.sh 3d [--until '<date time>']   show it until told otherwise, or go back by itself at that time (Bangkok)
 #   portfolio-look.sh classic                      go back; the 3D container keeps running
 #   portfolio-look.sh status
 #
@@ -84,6 +84,8 @@ EOF
       systemctl daemon-reload
       systemctl enable -q "$TIMER.timer"
       systemctl restart "$TIMER.timer"
+    else
+      systemctl disable -q --now "$TIMER.timer" 2>/dev/null || true
     fi
     show apps-portfolio-3d
     "$0" status
