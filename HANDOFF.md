@@ -521,7 +521,8 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
 - **Portfolio logo ornaments in 3D** (WebProfile 6144099, owner's ask): modelled in `scripts/festival-3d`, rendered once to
   WebPs of 3-8 KB; `?festival=christmas` (or another id) shows one out of season.
 - Way back: `:rollback-20261222` tags of all twelve images, removed by `cleanup-libs-20261229.timer` (a unit file).
-- Tonight's Doomsday removal was rehearsed on this code: script, tsc, 108 tests and build pass.
+- Portfolio Doomsday theme removed on schedule (WebProfile c88047f, live 2026-12-23 00:11) and checked on the live site:
+  no trace in pages, scripts or styles, the opening is the owner's name again. Reverting that commit brings it back.
 
 ### Host patches, kernel 6.8.0-163 and a reboot (2026-12-22, Claude)
 
