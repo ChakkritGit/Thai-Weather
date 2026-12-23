@@ -66,6 +66,22 @@ services:
     volumes:
       - portfolio-cache:/app/.next/cache
 
+  # The portfolio's other look, the desk in 3D (branch redesign-3d), on the same database: portfolio-look.sh builds it
+  # and says which of the two chakkritton.com shows. The profile keeps a plain `up` from starting it.
+  portfolio-3d:
+    <<: *next
+    profiles: [look]
+    image: apps-portfolio-3d:local
+    pull_policy: never
+    env_file: ${ENVS:-/opt/apps/env}/portfolio.env
+    networks:
+      proxy:
+        aliases: [apps-portfolio-3d]
+      apps:
+        aliases: [apps-portfolio-3d]
+    volumes:
+      - portfolio-3d-cache:/app/.next/cache
+
   expenses:
     <<: *next
     image: apps-expenses:local
@@ -549,6 +565,7 @@ networks:
 volumes:
   symos-accounts-db:
   portfolio-cache:
+  portfolio-3d-cache:
   expenses-cache:
   whiteboard-cache:
   drive-music-cache:
