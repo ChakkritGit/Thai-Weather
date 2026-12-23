@@ -405,6 +405,33 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### Thai Weather redesign with a 3D map; Dock restyled with 3D metrics (2026-12-23, Claude)
+
+The owner sent four reference dashboards for the weather site and one for Dock, saw clips and stills first, then
+picked app icon B (charcoal ground) and had all of it deployed.
+
+Thai Weather (`frontend/`):
+- Look: `src/design/deck.css` (loaded last, over base.css) and warm stone tokens in `design-system/tokens`. Figures in
+  Sofia Sans Extra Condensed, self-hosted in `public/fonts/sofia`.
+- 2D/3D switch, remembered in `localStorage` (`thwx.view`): a desktop opens in 3D, a phone in 2D. With WebGL it is
+  MapLibre terrain (`lib/map3d.ts`, own height tiles in `public/terrain/v1`, built by `scripts/terrain`). Without it
+  (Lockdown Mode) `lib/flatRelief.ts` draws the relief in a worker (`lib/reliefMarch.ts`) over `lib/flatMap.ts`.
+- MapLibre keeps the ground's drawn tiles in 3D: after a change of paint alone (colour, opacity, a canvas frame) call
+  `redrape(map)`, or the old picture stays. The style has no transitions for the same reason.
+- Clay pictures: weather icons, app icon (ICON_VERSION 8) and province reliefs are ray-marched in headless Chromium by
+  `scripts/clay` (`render.mjs` with `DARK=1` for the icon in use, `relief.mjs` for provinces and the home page's model).
+  It replaces `scripts/app-icon`. The public API's SVG icons still come from `scripts/weather-icons`.
+- Sharing: `/provinces/<slug>?t=YYYYMMDDHH` (Thai time) is its own address with a card drawn from that hour
+  (`lib/og.tsx`). The share sheet also makes a 1080x1920 story picture in the browser (`lib/story.ts`,
+  `lib/captureMap.ts`) and hands it to the phone's own share sheet: a site cannot post to Instagram itself.
+- Charts are solid shapes (`lib/solid.ts`): the front edge stands on the axes, only the depth is askew.
+
+Dock (`deploy/dock/www`): light grey room, white cards, large thin figures, green for what is live. `stage.js` draws a
+column per container (SVG, no WebGL); `charts.js` draws areas as blocks, lines as ribbons and columns as boxes. From
+1000 px the menu is a row of pills at the top (`nav.tabs` itself); below that the glass bar as before.
+
+Not tested on a real iPhone at deploy time: how smoothly the software 3D map moves, and handing a story to Instagram.
+
 ### Audit of every site (2026-12-22, Claude)
 
 Owner: check every site for faults, drift from the plan, speed and security. Read-only pass first: 85 + 30 + 12 sitemap
