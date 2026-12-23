@@ -1,11 +1,11 @@
 #!/bin/sh
-# Which look chakkritton.com has: the site on main (classic), or the desk in 3D (branch redesign-3d). Both run side by
+# Which look chakkritton.com has: Gallery (the site on main) or Desk (the desk in 3D, branch redesign-3d). Both run side by
 # side on the same database and settings; nginx (NPM) sends the domain to one of them, by a file that
 # ../hardening/npm-server_proxy.conf includes, so a switch takes a second, builds nothing and drops no request.
 #
 #   portfolio-look.sh build                        build the branch and start or update its container; visitors see nothing of it
-#   portfolio-look.sh 3d [--until '<date time>']   show it until told otherwise, or go back by itself at that time (Bangkok)
-#   portfolio-look.sh classic                      go back; the 3D container keeps running
+#   portfolio-look.sh desk [--until '<date time>'] show Desk until told otherwise, or go back by itself at that time (Bangkok)
+#   portfolio-look.sh gallery                      show Gallery; Desk's container keeps running
 #   portfolio-look.sh status
 #
 # After a push to the branch: `build` again (only main deploys by itself).
@@ -41,7 +41,7 @@ show() {
 
 healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$1" | head -1)" 2>/dev/null)" = healthy ]; }
 
-case "${1:?build, 3d, classic or status}" in
+case "${1:?build, desk, gallery or status}" in
   build)
     exec 9>/run/apps-autodeploy.lock
     flock 9
@@ -59,9 +59,9 @@ case "${1:?build, 3d, classic or status}" in
     docker buildx build --load -t apps-portfolio-3d:local -f next.Dockerfile --target bun --network host $hosts \
       --build-arg NEXT_DEPLOYMENT_ID="$commit" --build-context app="$TREE" --secret id=env,src="$ENVS/portfolio.env" .
     ../rollout.sh portfolio-3d
-    echo "== the 3D look is $commit"
+    echo "== Desk is $commit"
     ;;
-  3d)
+  desk)
     healthy portfolio-3d || { echo "the 3D container is not healthy: portfolio-look.sh build" >&2; exit 1; }
     if [ "${2:-}" = --until ]; then
       systemd-analyze calendar "${3:?date and time} Asia/Bangkok" >/dev/null
@@ -70,7 +70,7 @@ case "${1:?build, 3d, classic or status}" in
 Description=The portfolio goes back to its look on main
 [Service]
 Type=oneshot
-ExecStart=$PWD/portfolio-look.sh classic
+ExecStart=$PWD/portfolio-look.sh gallery
 EOF
       cat > "/etc/systemd/system/$TIMER.timer" <<EOF
 [Unit]
@@ -90,16 +90,16 @@ EOF
     show apps-portfolio-3d
     "$0" status
     ;;
-  classic)
+  gallery)
     healthy portfolio || { echo "the container of main is not healthy" >&2; exit 1; }
     show apps-portfolio
     systemctl disable -q --now "$TIMER.timer" 2>/dev/null || true
     "$0" status
     ;;
   status)
-    docker exec "$NPM" cat "$FILE" 2>/dev/null | sed -n 's/.*set \$server "\(.*\)";.*/shown: \1/p'
+    docker exec "$NPM" cat "$FILE" 2>/dev/null | sed -n 's/.*set \$server "\(.*\)";.*/\1/p' | sed 's/^apps-portfolio$/shown: Gallery/; s/^apps-portfolio-3d$/shown: Desk/'
     systemctl list-timers "$TIMER.timer" --no-legend --no-pager 2>/dev/null | sed 's/^/back at: /'
     docker compose ps --format '{{.Name}} {{.Status}}' portfolio portfolio-3d
     ;;
-  *) echo "build, 3d, classic or status" >&2; exit 2 ;;
+  *) echo "build, desk, gallery or status" >&2; exit 2 ;;
 esac

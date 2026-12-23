@@ -405,16 +405,18 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
-### Drive Music in 3D (live); the portfolio's desk in 3D (live until the owner says to go back) (2026-12-23, Claude)
+### Drive Music in 3D (live); the portfolio's Desk look (live until the owner says to go back) (2026-12-23, Claude)
 
 - **Drive Music** 517bbce and 685d4d3, live: Now Playing is a record player in CSS 3D (`components/three/`), no WebGL. The
   tonearm rests beside the record while nothing plays, and lifts, swings and lowers as a track starts (`Tonearm.tsx`);
   the title's box has a fixed height, so the controls stay put. Way back: revert those two (before them `e5d0fab`).
   Safari's engine sorts 3D planes by their middles and tears them while a plane's 3D transform moves: every plane there is
   the same size (`inset: 0`) and only 2D transforms inside a plane are animated.
-- **Live on chakkritton.com** since 12-23, 13:15, until the owner says to go back (first meant for 2 or 3 days). Both looks run
+- **Two looks, by name**: **Desk** (3D, branch `redesign-3d`) and **Gallery** (the earlier one, `main`). The owner says
+  "switch to Gallery" or "switch to Desk".
+- **Desk is live on chakkritton.com** since 12-23, 13:15, until the owner says to go back (first meant for 2 or 3 days). Both looks run
   side by side on the live database (`apps-portfolio-*` from `main`, `apps-portfolio-3d-1` from `redesign-3d`) and
-  `deploy/apps/portfolio-look.sh` says which one the domain shows: `status`, `classic`, `3d`
+  `deploy/apps/portfolio-look.sh` says which one the domain shows: `status`, `gallery`, `desk`
   (`--until '<date time>'` goes back by itself), and `build` after a push to the branch (only `main` deploys by itself).
   No timer is set. Tried on 12-23: 60 of 60 requests answered during the switches. The switch is one line that nginx reads
   (`/data/nginx/custom/portfolio_look.conf`, included by `hardening/npm-server_proxy.conf`).
@@ -426,6 +428,9 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   Styles: `app/desk.css`. Unused there and to be deleted once it is approved: the old intro and its backdrops, the splash,
   the loupe, the panels' glass and its page copy. The studio's intro backdrop does nothing in it; a corner radius of 0
   means the design's own 18 px.
+- **One database, two looks**: Desk changes nothing in the data (no migration, the same `Setting` rows). What only
+  Gallery uses, the backdrop and the corner radius, keeps its values and its controls in a drawer at the end of the
+  studio's Home page tab, and has no effect on Desk. Keep it so.
 - **preview.chakkritton.com** shows that branch: `deploy/apps/preview.sh redesign-3d` on the VPS after each push
   (`--remove` takes it away; its DNS record and NPM host stay). It has its own container (`portfolio-preview`, 512 MB, no
   health check), and its own database (`portfolio_preview_a` or `_b`) with what is published only, made anew by each run. Its proxy host
