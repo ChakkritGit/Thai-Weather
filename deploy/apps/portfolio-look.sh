@@ -1,7 +1,7 @@
 #!/bin/sh
 # Which look chakkritton.com has: the site on main (classic), or the desk in 3D (branch redesign-3d). Both run side by
-# side on the same database and settings; NPM sends the domain to one of them (npm-hosts.py, PORTFOLIO_LOOK), so a switch
-# takes a second, builds nothing and drops no request.
+# side on the same database and settings; nginx (NPM) sends the domain to one of them, by a file that
+# ../hardening/npm-server_proxy.conf includes, so a switch takes a second, builds nothing and drops no request.
 #
 #   portfolio-look.sh build                        build the branch and start or update its container; visitors see nothing of it
 #   portfolio-look.sh 3d [--until '<date time>']   show it, and go back by itself at that time (Bangkok)
@@ -20,28 +20,17 @@ FILE=/data/nginx/custom/portfolio_look.conf
 TIMER=portfolio-look-classic
 export COMPOSE_PROFILES=look
 
-conf() { # <service to show> <the other>
+conf() { # <container to show>
   cat <<EOF
-# written by portfolio-look.sh
-set \$server "$1";
-set \$other_look "$2";
-# a page opened before the switch still finds its scripts
-location ^~ /_next/static/ {
-  include conf.d/include/proxy.conf;
-  proxy_intercept_errors on;
-  error_page 404 = @other_look;
-}
-location @other_look {
-  proxy_set_header Host \$host;
-  proxy_pass http://\$other_look:3000\$request_uri;
-}
+# written by portfolio-look.sh; every proxy host reads this file, so it names the portfolio's own
+if (\$host ~* "^(www\.)?chakkritton\.com\$") { set \$server "$1"; }
 EOF
 }
 write() { docker exec -i "$NPM" tee "$FILE" >/dev/null; }
 
 show() {
   before=$(docker exec "$NPM" cat "$FILE" 2>/dev/null || true)
-  conf "$1" "$2" | write
+  conf "$1" | write
   if ! docker exec "$NPM" nginx -t; then
     printf '%s\n' "$before" | write
     echo "nginx refused the change; nothing was switched" >&2
@@ -96,17 +85,17 @@ EOF
       systemctl enable -q "$TIMER.timer"
       systemctl restart "$TIMER.timer"
     fi
-    show apps-portfolio-3d apps-portfolio
+    show apps-portfolio-3d
     "$0" status
     ;;
   classic)
     healthy portfolio || { echo "the container of main is not healthy" >&2; exit 1; }
-    show apps-portfolio apps-portfolio-3d
+    show apps-portfolio
     systemctl disable -q --now "$TIMER.timer" 2>/dev/null || true
     "$0" status
     ;;
   status)
-    docker exec "$NPM" cat "$FILE" 2>/dev/null | sed -n 's/^set \$server "\(.*\)";/shown: \1/p'
+    docker exec "$NPM" cat "$FILE" 2>/dev/null | sed -n 's/.*set \$server "\(.*\)";.*/shown: \1/p'
     systemctl list-timers "$TIMER.timer" --no-legend --no-pager 2>/dev/null | sed 's/^/back at: /'
     docker compose ps --format '{{.Name}} {{.Status}}' portfolio portfolio-3d
     ;;

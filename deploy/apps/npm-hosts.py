@@ -84,9 +84,6 @@ location ^~ /api/ {
 
 PORTFOLIO_PROBES = (Path(__file__).resolve().parents[1] / "hardening" / "npm-portfolio-probes.conf").read_text()
 
-# which of its two looks the portfolio shows: a file that portfolio-look.sh writes (none: the one on main)
-PORTFOLIO_LOOK = "include /data/nginx/custom/portfolio_look[.]conf;\n"
-
 # A branch of the portfolio (preview.sh): out of search engines, no studio, no sign-in, nothing counted as a visit, and
 # the live site's word on what the owner plays (one server asks Spotify, not two).
 PORTFOLIO_PREVIEW = """more_set_headers "X-Robots-Tag: noindex, nofollow";
@@ -102,7 +99,7 @@ location = /api/spotify {
 """
 
 HOSTS = [
-    (["chakkritton.com", "www.chakkritton.com"], "apps-portfolio", 3000, proxied("/media/", "apps-media:8793", "studio uploads (media service)") + PORTFOLIO_PROBES + PORTFOLIO_LOOK),
+    (["chakkritton.com", "www.chakkritton.com"], "apps-portfolio", 3000, proxied("/media/", "apps-media:8793", "studio uploads (media service)") + PORTFOLIO_PROBES),
     (["expenses.chakkritton.com"], "apps-expenses", 3000, proxied("/data/", "apps-dbgw:8791", "the app's data API (database gateway → PostgREST / reminders)")),
     (["whiteboard.chakkritton.com"], "apps-whiteboard", 3000, ws("/rooms/", "apps-rooms:8787", "Yjs rooms (was the whiteboard-rooms Worker)")),
     (["drive-music.chakkritton.com"], "apps-drive-music", 3000, ws("/parties/", "apps-sync:8788", "Party Play sync (was the drive-music-sync Worker)")),
