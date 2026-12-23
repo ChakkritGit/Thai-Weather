@@ -439,7 +439,8 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   invented addresses stay in memory (`page-cache.mjs`), before about 1 MB each stayed on the disk. Do not use
   `isrFlushToDisk: false` for that: it also stops the disk cache of `/_next/image`, which Cloudflare does not cache. A
   browser that draws without a graphics card gets the pictures. Scrolling or pressing ends the song-change ring in 0.2 s
-  (`lib/ripple.ts`). Gallery (`main`) has none of these. Not done: a rate limit in nginx for pages and `/api`.
+  (`lib/ripple.ts`). Gallery (`main`, b268d57) has the ring and the four fixes too, not the pictures without a graphics
+  card. Not done: a rate limit in nginx for pages and `/api`.
 - **preview.chakkritton.com** shows that branch: `deploy/apps/preview.sh redesign-3d` on the VPS after each push
   (`--remove` takes it away; its DNS record and NPM host stay). It has its own container (`portfolio-preview`, 512 MB, no
   health check), and its own database (`portfolio_preview_a` or `_b`) with what is published only, made anew by each run. Its proxy host
