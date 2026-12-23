@@ -421,7 +421,7 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   means the design's own 18 px.
 - **preview.chakkritton.com** shows that branch: `deploy/apps/preview.sh redesign-3d` on the VPS after each push
   (`--remove` takes it away; its DNS record and NPM host stay). It has its own container (`portfolio-preview`, 512 MB, no
-  health check), and its own database `portfolio_preview` with what is published only, made anew by each run. Its proxy host
+  health check), and its own database (`portfolio_preview_a` or `_b`) with what is published only, made anew by each run. Its proxy host
   answers 404 for the studio, sign-in and the assistant, counts no visits, and asks search engines to stay out.
   `npm-hosts.py <certificate> <domain>` updates a single host.
 - 39 unused images were removed from the VPS on 12-23, rollback tags included, so the timers `cleanup-nginx-20261229` and
