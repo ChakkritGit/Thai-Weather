@@ -1,6 +1,8 @@
 """Create / update the Nginx Proxy Manager hosts for the self-hosted apps (run on the VPS).
 
-    python3 npm-hosts.py <certificate-name> < creds      # creds: NPM email, then password, on stdin
+    python3 npm-hosts.py <certificate-name> [<domain>] < creds      # creds: NPM email, then password, on stdin
+
+With a domain, only that host.
 
 Every host gets the Cloudflare real-IP line, the /_a analytics beacon, and its own extra locations.
 Upstreams are resolved per request (variables + Docker's resolver), so NPM still starts while an app
@@ -14,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 CERT_NAME = sys.argv[1] if len(sys.argv) > 1 else "Cloudflare Origin CA *.chakkritton.com"
+ONLY = sys.argv[2] if len(sys.argv) > 2 else None
 user = sys.stdin.readline().strip()
 secret = sys.stdin.readline().strip()
 
@@ -81,6 +84,20 @@ location ^~ /api/ {
 
 PORTFOLIO_PROBES = (Path(__file__).resolve().parents[1] / "hardening" / "npm-portfolio-probes.conf").read_text()
 
+# A branch of the portfolio (preview.sh): out of search engines, no studio, no sign-in, nothing counted as a visit, and
+# the live site's word on what the owner plays (one server asks Spotify, not two).
+PORTFOLIO_PREVIEW = """more_set_headers "X-Robots-Tag: noindex, nofollow";
+location ~ ^/((th|en|ja)/)?studio(/|$) { return 404; }
+location ~ ^/api/(auth|content|upload|attach|tags|link-preview|assistant|spotify/) { return 404; }
+location = /_a { return 204; }
+location = /api/spotify {
+  set $portfolio apps-portfolio:3000;
+  proxy_pass http://$portfolio;
+  proxy_set_header Host chakkritton.com;
+  proxy_set_header X-Forwarded-Proto https;
+}
+"""
+
 HOSTS = [
     (["chakkritton.com", "www.chakkritton.com"], "apps-portfolio", 3000, proxied("/media/", "apps-media:8793", "studio uploads (media service)") + PORTFOLIO_PROBES),
     (["expenses.chakkritton.com"], "apps-expenses", 3000, proxied("/data/", "apps-dbgw:8791", "the app's data API (database gateway → PostgREST / reminders)")),
@@ -90,6 +107,7 @@ HOSTS = [
     (["calorieflow.chakkritton.com"], "apps-calorieflow", 3000, "client_max_body_size 70m;\n" + CALORIEFLOW_API),
     (["health.chakkritton.com"], "apps-health", 8789, ""),  # the status Worker's view inside the VPS
     (["updates.chakkritton.com"], "symos-updates", 8080, ""),  # SymOS's signed update feed (static)
+    (["preview.chakkritton.com"], "portfolio-preview", 3000, PORTFOLIO_PREVIEW),
     (["accounts.chakkritton.com"], "symos-accounts", 8080, "client_max_body_size 64k;\n"),  # SymOS accounts
 ]
 
@@ -121,12 +139,14 @@ cert_id = certs[0]["id"]
 existing = {d: h for h in req("/nginx/proxy-hosts", token=tok) for d in h["domain_names"]}
 
 for domains, host, port, extra in HOSTS:
+    if ONLY and ONLY not in domains:
+        continue
     body = {
         "domain_names": domains, "forward_scheme": "http", "forward_host": host, "forward_port": port,
         "access_list_id": 0, "certificate_id": cert_id, "ssl_forced": True, "caching_enabled": False,
         "block_exploits": True, "allow_websocket_upgrade": True, "http2_support": True,
         "hsts_enabled": True, "hsts_subdomains": False, "locations": [],
-        "advanced_config": REAL_IP + BEACON + extra, "meta": {"letsencrypt_agree": False, "dns_challenge": False},
+        "advanced_config": REAL_IP + ("" if "location = /_a" in extra else BEACON) + extra, "meta": {"letsencrypt_agree": False, "dns_challenge": False},
     }
     old = next((existing[d] for d in domains if d in existing), None)
     if old:
@@ -138,7 +158,7 @@ for domains, host, port, extra in HOSTS:
 
 # the weather site keeps its config and gains the beacon
 tw = existing.get("thai-weather.chakkritton.com")
-if tw and "location = /_a" not in (tw.get("advanced_config") or ""):
+if not ONLY and tw and "location = /_a" not in (tw.get("advanced_config") or ""):
     req(f"/nginx/proxy-hosts/{tw['id']}", {"advanced_config": (tw.get("advanced_config") or REAL_IP) + BEACON}, tok, "PUT")
     print("thai-weather: beacon added")
 
