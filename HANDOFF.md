@@ -76,11 +76,12 @@ Backup uses a separate pinned tools image. `deploy/apps/services` now holds only
 Cloudflare status Worker and test oracles/JavaScript compatibility fixtures.
 
 **Current Next stack (2026-10-20; Next 16.4.5 since 2026-11-18):** Portfolio, Spent/Cost, Whiteboard, Drive Music,
-CalorieFlow and Thai Weather keep **Next on Bun 1.4.2** for SSR, sessions and server actions.
+CalorieFlow and Thai Weather keep **Next on Bun 1.4.5** (since 2026-12-24) for SSR, sessions and server actions.
 Their formerly Elysia-owned APIs are native Rust: published Portfolio search/DB health,
 Spent/Cost dependency health, Drive token signing, Weather text/RSS; Whiteboard already
 uses native Rooms. No Elysia package remains in the new web images. Portfolio Studio
-mutations and SSR Prisma reads stay in Next. Builds pin Node 24.22.3 (Nov 11 security release, owner-approved exception to the 14-day rule, 2026-11-18).
+mutations and SSR Prisma reads stay in Next. Builds pin Node 24.24.0 (since 2026-12-24; Node only runs `npm ci` and
+`next build`). Both versions stand in `deploy/apps/next.Dockerfile` and `frontend/Dockerfile`.
 Thai Weather's numerical HTTP API has run Rust/Axum since Oct 18, with the private
 Python numerical worker and separate Python verification container retained. See §9.
 
@@ -317,7 +318,11 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   intact, no security event for the candidate since it was neither compose nor privileged; rollback tag removed
   after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` and two SymOS accounts-DB
   dumps (`symos-accounts-db-20261201.sql`, `-20261203.sql`, 0600), which are the owner's call.
-- **Patches waiting for the 14-day rule (checked 2026-12-18, nightly Trivy + host):** host has nothing pending (no
+- **Patches (checked 2026-12-24, nightly Trivy + host + npm audit + OSV):** host has nothing pending, no fixable
+  CRITICAL/HIGH in our images. Waiting for the 14-day rule: krb5 1.22.5 in `apps-db` and `apps-turn` (built 12-19, from
+  2027-01-02; only a Kerberos server is affected). Waiting for others: Portainer's 4 fixable HIGH (2.45.6 is its newest),
+  NPM with nginx 1.31.11, a fix for pillow. Held on purpose: Bun 1.5, Next 16.5.3, TypeScript 7, ESLint 10.
+- **Patches of 2026-12-18:** host has nothing pending (no
   reboot). Portainer 2.45.6 LTS went in the same day (21c45f8, owner waived the wait): data saved to
   `/root/portainer-20261218/portainer-data.tgz` (0600 dir), DB migrated, status 2.45.6, Dock's `/api` answers 401
   without login; rescan: Portainer 12 -> 4 fixable HIGH (docker/cli, buildkit, go-archive still bundled). Rollback
@@ -349,8 +354,8 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   observations through Rust by 18:27, with no rejection or loop failure; the new run was archived. Keep verify's in-use image and the pre-Rust rollback tag.
 - **Portfolio CPU:** scanner rejection and owned-image routing are addressed separately (see §9).
   The owner explicitly paused further CPU investigation to prioritize Rust migration. Raising RAM
-  did not help; do not resume tuning without new direction. Bun 1.4.3 becomes eligible under the
-  14-day version rule on 2026-10-24; do not upgrade early or claim a runtime bug is proven.
+  did not help; do not resume tuning without new direction. All six Next sites run Bun 1.4.5
+  since 2026-12-24.
 - **Spent/Cost speed**: signed-in pages had TTFB p75 ≈ 2.1 s (Dock → สถิติเว็บ → expenses). The proxy and
   server actions now verify the session with `supabase.auth.getClaims()` (local ES256 check) instead of
   `getUser()`. The owner confirmed sign-in works (2026-10-22); still watch that TTFB drops. If a deeper
@@ -381,18 +386,19 @@ container as the server down: a Dock alert and a push, 2026-12-07):
 - The status alert e-mail (sent once as a test on 2026-10-16) renders well in Gmail and is not in spam.
 - The PM2.5 view (button PM2.5 on the map): forecast shading + station dots, no other layer at the same time.
 
-## 8. Where the sites stand (Lighthouse 13.5, mobile, 2026-12-07)
+## 8. Where the sites stand (Lighthouse 13.5, mobile, 2026-12-24)
 
-| Site | Perf | A11y | Best practices | SEO | Agentic |
+| Site | Perf | A11y | Best practices | SEO | Agentic (12-07) |
 |---|---|---|---|---|---|
-| thai-weather /map | 81–86 | 100 | 100 | 100 | 100 |
-| thai-weather / (home) | 89–90 | 100 | 96–100 | 100 | 100 |
-| chakkritton.com /en | 85–92 (hero picture chosen in the browser) | 100 | 100 | 100 | 100 |
-| calorieflow / | 89–92 | 100 | 100 | 92 (canonical, by design) | 100 |
-| expenses /login | 97–98 | 100 | 100 | 100 | 100 |
-| whiteboard / | 90–98 | 100 | 100 | 100 | 100 |
-| docker (Dock) | 94–95 | 100 | 100 | 54 (noindex, by design) | 100 after 2026-12-07 |
-| drive-music (2026-10-16) | ~70–87 | 100 | 100 | 100 | 100 |
+| thai-weather /map | 97–100 | 100 | 100 | 100 | 100 |
+| thai-weather / (home) | 98 | 100 | 100 | 100 | 100 |
+| chakkritton.com / (Desk) | 67 (the 3D scene without a graphics card: 1.6 s of blocking; FCP and LCP 1.5 s) | 100 | 96 (Page Shield's report-only policy) | 100 | 100 |
+| chakkritton.com /about, /blog, /projects | 96, 85, 97 | 100 | 100 | 100 | |
+| calorieflow / | 100 | 100 | 100 | 92 (canonical, by design) | 100 |
+| expenses /login | 100 | 100 | 100 | 100 | 100 |
+| whiteboard / | 99 | 100 | 100 | 100 | 100 |
+| docker (Dock) | 99 | 100 | 100 | 54 (noindex, by design) | 100 |
+| drive-music | 96 | 100 | 100 | 100 | 100 |
 | status (2026-10-16) | ~97 | 100 | 100 | 100 | 100 |
 
 Thai Weather's map was 76–82 while Glisse's rim, a `background-image` data URL drawn once the page is idle, was its
@@ -404,6 +410,35 @@ Performance moves ±10 between runs. The map page renders on the server now; onl
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### Dock's page changes, Bun 1.4.5, figures and pictures on the desk (2026-12-24, Claude)
+
+- **Dock stood still when its pages were changed quickly.** The overview drew all of its 75 charts at once at every visit,
+  though two are on the screen. Now (0206a36) `charts.js` draws a chart only near the screen, a few milliseconds of them a
+  frame, and leaves out points that share a pixel (peaks stay); `app.js` keeps each page's last answers, so a page opened
+  again shows them at once and asks anew, and leaving a page drops its requests. Sixteen quick changes stood still for
+  563 ms in all before and 20 ms after (Chromium), 9.3 s and 0.1 s in WebKit at a phone's size with 24 hours shown. A new
+  chart goes through `charts.js`, a new page asks through `ask`/`askApi`/`askDocker`, or it loses both.
+- **dock-metrics** (d89923c): `/metrics?range=…&for=dock` leaves out containers that are gone and columns nobody draws
+  (7 days: 8.5 MB before, 0.9 MB now). Without `for=dock` the answer is as before.
+- **Versions**: Bun 1.4.5 and Node 24.24.0 in the six Next sites and the Gallery look (a2ff726), Node 26.15.0 and mysql2
+  3.26.1 in NPM (82dd214, offline for 9 s). Every new image ran beside the live one first: same status, headers and
+  size. Rollback tags `:rollback-20261224` (nine images; `dock-metrics` has one too) and copies in `/root/patch-20261224`
+  and `/root/dm-20261224`: the timers `cleanup-dm-20261231` and `cleanup-patch-20261231` remove them. Dock's security page
+  lists the four unit files as new: they are these two timers.
+- **Map**: an alert pin has 24 px to press. Where two are nearer than that, the lesser one only shows until the map is
+  closer (f17acaa).
+- **Slow presses are named**: the portfolio and Drive Music send which control was slow with their INP, as CalorieFlow
+  does (table `taps` of the analytics). To read in January: iPhones measure about 330 ms again and again on the portfolio
+  and on CalorieFlow, and one press in Drive Music took 1.8 s; neither could be repeated here. The portfolio also sent a
+  load's figures again after every change of language (92 of 384 INP rows in 14 days were repeats, ae86ec5), so its
+  numbers in Dock from before 2026-12-24 count some visits several times.
+- **Desk** (WebProfile): two pictures and the cover of the song playing hang on the wall (`desk/wall-art.ts`), and each
+  festival has a figure on the desk, on a phone on the computer (`desk/figures.ts`). The figures are modelled as signed
+  distances in `scripts/desk-figures`; `build.mjs` writes `public/desk/figures/*.bin`. The new year's one shows the coming
+  year by the page's clock. Browsers without WebGL get them too: after a change of the desk, its books or a figure run
+  `node scripts/desk-pictures.mjs` (a minute); it leaves holes where the site's colour shows, and holds the new year's
+  numerals up to 2031. The snow at the foot of the intro is a smooth bank with a fine grain. Gallery got the snow only.
 
 ### Drive Music in 3D; the portfolio's Desk look, now its `main`; nginx's limit per visitor (2026-12-23, Claude)
 
