@@ -52,6 +52,13 @@ describe('clusterRects', () => {
     expect(clusterRects(rects)).toEqual([[0, 1, 2], [3]]);
   });
 
+  it('never copies more than the rects apart would: a tall card and the wide tray beside it stay two', () => {
+    const card = { x: 0, y: 56, w: 396, h: 844 };
+    const tray = { x: 380, y: 671, w: 1060, h: 229 };
+    const chips = Array.from({ length: 6 }, (_, i) => ({ x: 380 + i * 100, y: 56, w: 126, h: 74 }));
+    expect(clusterRects([card, tray, ...chips])).toEqual([[0], [1], [2, 3, 4, 5, 6, 7]]);
+  });
+
   it('keeps every rect in exactly one group', () => {
     const rects = Array.from({ length: 12 }, (_, i) => ({ x: (i % 4) * 30, y: Math.floor(i / 4) * 200, w: 40, h: 40 }));
     const groups = clusterRects(rects);

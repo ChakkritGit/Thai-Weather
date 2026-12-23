@@ -489,6 +489,17 @@ column per container (SVG, no WebGL); `charts.js` draws areas as blocks, lines a
 
 Not tested on a real iPhone at deploy time: how smoothly the software 3D map moves, and handing a story to Instagram.
 
+- **The map's side card is the same glass as the panes round it** (12-23, owner: "การ์ดนี้ไม่เป็นกระจกเหมือนอันอื่น"). It had
+  a blur of its own in CSS, which the owner's Firefox 162 never draws on a pane over this map (seen on 11-16 too), so it
+  was a bare tint over a sharp map. Now it is a `.glass` host with a `<GlassPane/>`, drawn by the map; its words scroll
+  in `.map-sidebar-scroll` inside it. Rule: over the map a pane never relies on a CSS blur alone. A phone keeps the CSS
+  frost (`--wgl-bend: 0`). City names, pins and PM2.5 dots stand in one layer, `.map-marks`, that ends at the card.
+  Small words read at 4.5 to 1 over the afternoon's yellow and orange (before: 169 of 279 texts under it).
+  `clusterRects` joins two panes in one copy of the map only when that is no more pixels than two copies.
+- **Solid glass works on the new look again**: `data-tone="smoke"`, `.map-sidebar`, `.tray` and `.header` set tints of
+  their own, which the `!important` on `:root` did not reach, so all eight surfaces stayed see-through with "reduce
+  transparency" on. A new surface with a tint of its own goes into both blocks in base.css.
+
 ### Audit of every site (2026-12-22, Claude)
 
 Owner: check every site for faults, drift from the plan, speed and security. Read-only pass first: 85 + 30 + 12 sitemap

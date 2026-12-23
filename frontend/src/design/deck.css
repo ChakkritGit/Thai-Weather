@@ -11,6 +11,9 @@
   --lg-foreground: var(--color-fg-default);
   --lg-muted: var(--color-fg-muted);
   --lg-on: var(--color-accent-default);
+  /* the faintest grey does not read on glass */
+  --color-fg-subtle: var(--color-fg-muted);
+  --color-chart-axis: var(--color-fg-muted);
 }
 :root { --tray-tint: rgb(244 239 232 / 0.84); }
 :root[data-theme='dark'] { --tray-tint: rgb(28 25 23 / 0.8); }
@@ -77,9 +80,9 @@
 /* the map runs under the header */
 .app > .header { grid-row: 1; }
 .app > .app-main { grid-row: 3; }
-.app:has(.map-page) > .header { position: absolute; inset: 0 0 auto; }
+.app:has(.map-page) > .header { --pane-tint: color-mix(in srgb, var(--color-bg-surface) 46%, transparent); position: absolute; inset: 0 0 auto; }
 .app:has(.map-page) > .header .nav,
-.app:has(.map-page) > .header .icon-btn { background: color-mix(in srgb, var(--color-bg-surface) 46%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.app:has(.map-page) > .header .icon-btn { background: var(--pane-tint); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 
 /* ------------------------------------------------------------ map page */
 .map-page { --deck-gap: 16px; --deck-left: 364px; display: block; }
@@ -107,23 +110,33 @@
 .map-layers .chip { height: 42px; padding: 0 var(--space-4); border-radius: var(--radius-full); }
 .map-layers .chip[aria-checked='true'] { color: var(--color-bg-canvas); border-color: transparent; background: var(--chip-on-tint); font-weight: var(--font-weight-semibold); }
 
+/* The same glass as the panes round it, drawn by the map (GlassPane). With a CSS blur of its own the owner's Firefox drew
+   none here: a bare tint over a sharp map (2026-12-23). The smoke is what small words need to read at 4.5 to 1 over the
+   afternoon's yellow and orange. */
 .map-sidebar {
+  --pane-tint: rgb(33 28 25 / 0.8);
+  --picker-tint: rgb(19 17 16 / 0.4);
+  --wgl-blur: 6;
   position: absolute;
   z-index: var(--zIndex-overlay);
   top: 126px;
   left: var(--deck-gap);
   bottom: var(--deck-gap);
   width: var(--deck-left);
-  border: 1px solid var(--edge-lit);
   border-radius: var(--radius-xl);
-  background: rgb(33 28 25 / 0.74);
-  -webkit-backdrop-filter: blur(22px) saturate(1.2);
-  backdrop-filter: blur(22px) saturate(1.2);
-  box-shadow: 0 24px 60px rgb(30 18 8 / 0.28);
-  scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
 }
-.map-sidebar :is(.stat, .detail-tile) { background: rgb(255 246 235 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 246 235 / 0.05); }
+.map-page .map-sidebar.glass { box-shadow: inset 0 0 0 1px var(--edge-lit), 0 24px 60px rgb(30 18 8 / 0.28); }
+.map-sidebar-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.2) transparent; }
+@media (min-width: 861px) {
+  /* the words fade out before the glass's bent rim and its round corners */
+  .map-sidebar-scroll { margin-block: 10px; border-radius: 0; scroll-padding-block: 16px; -webkit-mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent); }
+  .map-sidebar-scroll > .panel { padding-top: 6px; }
+  /* names and pins end at the card: the map cannot blur them, and they stood sharp behind its words */
+  .map-page .map-marks { clip-path: inset(0 0 0 calc(var(--deck-gap) + var(--deck-left))); }
+}
+/* lighter than a dark map behind the glass, darker than a bright one */
+.map-sidebar :is(.stat, .detail-tile) { background: color-mix(in srgb, var(--color-bg-muted) 60%, transparent); box-shadow: inset 0 0 0 1px rgb(255 246 235 / 0.05); }
+.map-sidebar .coarse-text { color: color-mix(in srgb, var(--color-chart-coarse) 55%, var(--color-fg-default)); }
 .map-sidebar .panel-section h3 { letter-spacing: 0.02em; text-transform: none; }
 .map-sidebar .site-footer { background: transparent; }
 .map-sidebar .nowcast-card { border-left-width: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--color-severity-0-solid) 26%, transparent), rgb(255 246 235 / 0.05) 60%); }
@@ -402,10 +415,20 @@ button.metric:hover { background: var(--color-bg-raised); }
     right: 0;
     bottom: 0;
     width: auto;
-    border-width: 1px 0 0;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    background: rgb(33 28 25 / 0.88);
   }
+  /* a sheet over most of the map, moved by a finger: its own frost, no lens */
+  .map-page .map-sidebar.glass {
+    --pane-tint: rgb(33 28 25 / 0.88);
+    --wgl-bend: 0;
+    border: solid var(--edge-lit);
+    border-width: 1px 0 0;
+    background: var(--pane-tint);
+    -webkit-backdrop-filter: blur(22px) saturate(1.2);
+    backdrop-filter: blur(22px) saturate(1.2);
+    box-shadow: 0 24px 60px rgb(30 18 8 / 0.28);
+  }
+  .map-sidebar > .lg-glass { display: none; }
   .sheet-handle { background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center 10px / 40px 4px no-repeat; }
   .map-bottom { left: var(--deck-gap); right: var(--deck-gap); bottom: calc(var(--nav-room) + var(--space-2)); gap: 6px; }
   .map-bottom > * { min-width: 0; }

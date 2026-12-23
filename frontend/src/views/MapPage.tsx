@@ -206,6 +206,8 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
     };
   }, [airOn]);
   const sheetRef = useRef<HTMLElement>(null);
+  /** what scrolls inside the sheet: the glass under it stands still */
+  const sheetScroll = useRef<HTMLDivElement>(null);
   /** phone sheet: peek (the place name), open (62% of the map) or full (all but a strip of the map) */
   const [snap, setSnap] = useState<'peek' | 'open' | 'full'>('open');
   const peek = snap === 'peek';
@@ -213,7 +215,7 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
   peekRef.current = peek;
   // a peek shows the top of the panel (the place's name), not the middle of a forecast scrolled to while open
   useEffect(() => {
-    if (peek) sheetRef.current?.scrollTo({ top: 0 });
+    if (peek) sheetScroll.current?.scrollTo({ top: 0 });
   }, [peek]);
   const maps = useRef<{ fine: MLMap | null; coarse: MLMap | null }>({ fine: null, coarse: null });
   // the same maps as state: the WebGL glass under the map buttons (components/MapGlass.tsx) follows them
@@ -383,7 +385,7 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
       if (!mq.matches || el.dataset.open !== 'true' || e.touches.length !== 1) return;
       const y = e.touches[0].clientY;
       fromHandle = y - el.getBoundingClientRect().top < 44;
-      if (!fromHandle && el.scrollTop > 0) return;
+      if (!fromHandle && sheetScroll.current!.scrollTop > 0) return;
       startY = y;
       dy = 0;
       base = null;
@@ -750,28 +752,31 @@ export default function MapPage({ meta, run, initialPoint }: { meta: Meta; run: 
 
         <aside
           ref={sheetRef}
-          className="map-sidebar"
+          className="map-sidebar glass"
           data-tone="smoke"
           data-open={selected ? 'true' : 'false'}
           data-peek={selected && peek ? 'true' : undefined}
           data-snap={selected ? snap : undefined}
           aria-label={selected ? t('next48') : t('overview')}
         >
-          {selected && (
-            <button
-              type="button"
-              className="sheet-handle"
-              aria-expanded={!peek}
-              aria-label={snap === 'full' ? t('sheetCollapse') : t('sheetExpand')}
-              // a tap steps up (peek, open, full) and from full back down to a peek
-              onClick={() => setSnap((x) => (x === 'peek' ? 'open' : x === 'open' ? 'full' : 'peek'))}
-            />
-          )}
-          {selected ? (
-            <PointPanel point={selected} step={step} nowIndex={nowIdx} fineKm={run.fine_grid.resolution_km} coarseKm={run.coarse_grid.resolution_km} map={fineMap} onClose={() => setSelected(null)} />
-          ) : (
-            <OverviewPanel run={run} provinces={provinces} dayIndex={day} />
-          )}
+          <GlassPane />
+          <div ref={sheetScroll} className="map-sidebar-scroll">
+            {selected && (
+              <button
+                type="button"
+                className="sheet-handle"
+                aria-expanded={!peek}
+                aria-label={snap === 'full' ? t('sheetCollapse') : t('sheetExpand')}
+                // a tap steps up (peek, open, full) and from full back down to a peek
+                onClick={() => setSnap((x) => (x === 'peek' ? 'open' : x === 'open' ? 'full' : 'peek'))}
+              />
+            )}
+            {selected ? (
+              <PointPanel point={selected} step={step} nowIndex={nowIdx} fineKm={run.fine_grid.resolution_km} coarseKm={run.coarse_grid.resolution_km} map={fineMap} onClose={() => setSelected(null)} />
+            ) : (
+              <OverviewPanel run={run} provinces={provinces} dayIndex={day} />
+            )}
+          </div>
         </aside>
       </div>
     </MapGlassProvider>

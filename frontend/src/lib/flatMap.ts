@@ -239,7 +239,7 @@ export class FlatMap {
     if (!ctx) throw new Error('no 2d canvas');
     this.ctx = ctx;
     this.overlay = document.createElement('div');
-    Object.assign(this.overlay.style, { position: 'absolute', left: '0', top: '0', width: '0', height: '0' });
+    this.overlay.className = 'map-marks';
     Object.assign(this.container.style, { touchAction: 'none', overflow: 'hidden' });
     this.container.append(this.canvas, this.overlay);
     for (const l of o.style.layers) this.addLayer(l);

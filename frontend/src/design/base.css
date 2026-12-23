@@ -599,9 +599,10 @@ h1.home-title {
    browser without backdrop-filter) or the reader asked for less transparency, every glass surface is solid instead of
    a bare tint over the page (the owner's ask): the tints turn opaque, and every pane, chip, button, picker and the nav
    reads them. !important outranks the dark-theme tints. The WebGL map glass stays off in both cases (MapGlass.tsx).
-   The two blocks must stay the same. */
+   The two blocks must stay the same. A surface that sets a tint of its own (deck.css) stands beside :root in both:
+   !important on :root does not reach a value set further in. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root {
+  :root, [data-tone='smoke'], .map-sidebar, .tray, .header {
     --pane-tint: var(--color-bg-surface) !important;
     --picker-tint: var(--color-bg-subtle) !important;
     --chip-on-tint: var(--color-bg-surface) !important;
@@ -609,7 +610,7 @@ h1.home-title {
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root {
+  :root, [data-tone='smoke'], .map-sidebar, .tray, .header {
     --pane-tint: var(--color-bg-surface) !important;
     --picker-tint: var(--color-bg-subtle) !important;
     --chip-on-tint: var(--color-bg-surface) !important;
@@ -854,12 +855,9 @@ h1.home-title {
 }
 .map-canvas--top { z-index: 1; }
 
-.map-sidebar {
-  border-left: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-surface);
-  overflow: auto;
-  min-height: 0;
-}
+.map-sidebar { display: flex; flex-direction: column; }
+/* its own scroller: the glass is the host's, and would scroll away with the words */
+.map-sidebar-scroll { flex: 0 1 auto; min-height: 0; overflow: auto; border-radius: inherit; }
 
 /* layer chips: one scrollable row with snap */
 .map-layers {
@@ -1278,6 +1276,9 @@ h1.home-title {
   font-size: var(--font-size-xs);
 }
 
+/* the names and pins, HTML over the canvas; it takes no press itself, they do */
+.map-marks { position: absolute; inset: 0; pointer-events: none; }
+:where(.map-marks > *) { pointer-events: auto; }
 .city-label {
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
@@ -1436,25 +1437,22 @@ h1.home-title {
     bottom: 0;
     max-height: 62%;
     z-index: var(--zIndex-panel);
-    border-left: 0;
-    border-top-left-radius: var(--radius-xl);
-    border-top-right-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
     transform: translateY(100%);
     transition: transform var(--duration-slow) var(--easing-standard), max-height var(--duration-slow) var(--easing-standard);
-    padding-bottom: env(safe-area-inset-bottom);
   }
   /* dragged up from open: up to just under the layer chips and the search field (FULL_GAP_PX in MapPage), which stay
      usable; the round map buttons on the right would sit over the sheet, so they step aside */
   .map-sidebar[data-open='true'][data-snap='full'] { max-height: calc(100% - 108px); }
   .map-tools { transition: opacity var(--duration-fast) var(--easing-standard); }
   .map-page[data-sheet='full'] .map-tools { opacity: 0; pointer-events: none; }
-  .map-sidebar[data-open='true'] { transform: translateY(0); overscroll-behavior: contain; }
+  .map-sidebar[data-open='true'] { transform: translateY(0); }
+  .map-sidebar-scroll { overscroll-behavior: contain; }
   /* collapsed: only the handle and the place name stay up (height = SHEET_PEEK_PX in MapPage) */
   .map-sidebar[data-open='true'][data-peek='true'] {
     transform: translateY(calc(100% - 96px - env(safe-area-inset-bottom)));
-    overflow: hidden;
   }
+  .map-sidebar[data-peek='true'] > .map-sidebar-scroll { overflow: hidden; }
   /* the visible bar is 4 px; the button around it is a full-width 28 px touch target */
   .sheet-handle {
     display: block;
@@ -1858,7 +1856,7 @@ h1.home-title {
 @media (max-width: 860px) {
   .map-bottom { bottom: calc(var(--nav-room) + var(--space-2)); }
   .map-page[data-sheet='peek'] .map-bottom { bottom: calc(96px + var(--space-2) + var(--nav-room)); }
-  .map-sidebar { padding-bottom: var(--nav-room); }
+  .map-sidebar-scroll { padding-bottom: var(--nav-room); }
   .map-sidebar[data-open='true'][data-peek='true'] { transform: translateY(calc(100% - 96px - var(--nav-room))); }
 }
 

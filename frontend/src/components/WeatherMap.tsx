@@ -134,9 +134,25 @@ function gridLineCollection(g: GridDesc, clip: Bounds): GeoJSON.FeatureCollectio
   };
 }
 
+/** A MapLibre marker in the map's one layer of names and pins (`.map-marks`), as the Canvas 2D stand-in keeps its own. */
+class Mark extends maplibregl.Marker {
+  addTo(map: MLMap) {
+    super.addTo(map);
+    const box = map.getCanvasContainer();
+    let marks = box.querySelector(':scope > .map-marks');
+    if (!marks) {
+      marks = document.createElement('div');
+      marks.className = 'map-marks';
+      box.append(marks);
+    }
+    marks.append(this.getElement());
+    return this;
+  }
+}
+
 /** A marker or popup for whichever map draws: MapLibre's, or the Canvas 2D stand-in's (same calls). */
 const newMarker = (map: MLMap, o: maplibregl.MarkerOptions) =>
-  (map instanceof FlatMap ? new FlatMarker(o as ConstructorParameters<typeof FlatMarker>[0]) : new maplibregl.Marker(o)) as maplibregl.Marker;
+  (map instanceof FlatMap ? new FlatMarker(o as ConstructorParameters<typeof FlatMarker>[0]) : new Mark(o)) as maplibregl.Marker;
 const newPopup = (map: MLMap, o: maplibregl.PopupOptions) =>
   (map instanceof FlatMap ? new FlatPopup(o as FlatPopup['options']) : new maplibregl.Popup(o)) as unknown as maplibregl.Popup;
 

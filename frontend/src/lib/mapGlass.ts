@@ -113,23 +113,23 @@ export function intersectRect(a: Rect, b: Rect): Rect | null {
 }
 
 /**
- * Group rects that overlap, directly or through others: one crop per group instead of one per element, and no crop
- * for the empty space between the chip row and the bottom panes. Returns the indices of each group.
+ * Group rects into crops: two share one when the box round both is no larger than the two apart, as neighbouring chips
+ * do. A tall card and the wide tray beside it do not: one box round them would copy most of the map in every frame.
+ * Returns the indices of each group.
  */
 export function clusterRects(rects: Rect[]): number[][] {
-  const parent = rects.map((_, i) => i);
-  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  for (let i = 0; i < rects.length; i++) {
-    for (let j = i + 1; j < rects.length; j++) {
-      if (intersectRect(rects[i], rects[j])) parent[find(j)] = find(i);
+  const area = (r: Rect) => r.w * r.h;
+  const groups = rects.map((box, i) => ({ box, of: [i] }));
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      const box = unionRect([groups[i].box, groups[j].box], 0);
+      if (area(box) > area(groups[i].box) + area(groups[j].box)) continue;
+      groups[i] = { box, of: [...groups[i].of, ...groups[j].of] };
+      groups.splice(j, 1);
+      j = i; // the grown box may take in one it passed over
     }
   }
-  const groups = new Map<number, number[]>();
-  rects.forEach((_, i) => {
-    const root = find(i);
-    groups.set(root, [...(groups.get(root) ?? []), i]);
-  });
-  return [...groups.values()];
+  return groups.map((g) => g.of);
 }
 
 // ---------------------------------------------------------------------------------------------- the glass elements
@@ -458,8 +458,7 @@ export function createMapGlass(opts: MapGlassOptions): MapGlass | null {
 
     const clusters: Cluster[] = [];
     let pixels = 0;
-    // grown by one more px than the crop, so elements that stand a gap of two pads apart share a crop
-    for (const group of clusterRects(found.map((h) => unionRect([h.clip], PAD + 1)))) {
+    for (const group of clusterRects(found.map((h) => unionRect([h.clip], PAD)))) {
       const members = group.map((i) => found[i]);
       const crop = cropRect(unionRect(members.map((h) => h.clip), PAD), k, canvas.width, canvas.height);
       if (!crop) continue;
