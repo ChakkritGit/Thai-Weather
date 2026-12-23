@@ -436,16 +436,18 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   about 200 home pages a second, 32 to 44 of `/en/blog` (made for each request), no errors, other sites unaffected.
   Fixed: `POST /api/views` counts one address once in 30 minutes for an item; the weather answers kept are capped; the
   studio's fetches by URL go to the open internet only (`lib/public-fetch.ts`: names, redirects, size); pages made for
-  invented addresses stay in memory (`page-cache.mjs`), before about 1 MB each stayed on the disk. Do not use
-  `isrFlushToDisk: false` for that: it also stops the disk cache of `/_next/image`, which Cloudflare does not cache. A
-  browser that draws without a graphics card gets the pictures. Scrolling or pressing ends the song-change ring in 0.2 s
-  (`lib/ripple.ts`). Gallery (`main`, b268d57) has the ring and the four fixes too, not the pictures without a graphics
-  card. Not done: a rate limit in nginx for pages and `/api`.
-- **preview.chakkritton.com** shows that branch: `deploy/apps/preview.sh redesign-3d` on the VPS after each push
-  (`--remove` takes it away; its DNS record and NPM host stay). It has its own container (`portfolio-preview`, 512 MB, no
-  health check), and its own database (`portfolio_preview_a` or `_b`) with what is published only, made anew by each run. Its proxy host
-  answers 404 for the studio, sign-in and the assistant, counts no visits, and asks search engines to stay out.
-  `npm-hosts.py <certificate> <domain>` updates a single host.
+  invented addresses stay in memory (`page-cache.mjs`), before about 1 MB each stayed on the disk. The pages of the build
+  are still written: a first version wrote none, and after a restart each page came back once as it was built
+  (`page-cache.test.ts`). Do not use `isrFlushToDisk: false` for that: it also stops the disk cache of `/_next/image`,
+  which Cloudflare does not cache. That cache has a limit of 25 MB: Next reads all of it at the first picture after a
+  start, 5.6 s for 38 MB. A browser that draws without a graphics card gets the pictures. Scrolling or pressing ends the
+  song-change ring in 0.2 s (`lib/ripple.ts`). Gallery (`main`) has the ring and the four fixes too, not the pictures
+  without a graphics card. Not done: a rate limit in nginx for pages and `/api`.
+- **preview.chakkritton.com is gone** since 12-23, on the owner's word (nothing of it should turn up on Google): the DNS
+  record is deleted and the container, its image and its databases are removed. Its proxy host is still listed in NPM with
+  nothing behind it; delete it in NPM's own page. `deploy/apps/preview.sh <branch>` still makes a test container
+  (`portfolio-preview`, 512 MB, no health check, a database of its own with what is published only), without a domain:
+  open it through an SSH tunnel, and take it away after with `--remove`.
 - 39 unused images were removed from the VPS on 12-23, rollback tags included, so the timers `cleanup-nginx-20261229` and
   `cleanup-libs-20261229` are gone; `cleanup-portainer-20261225` and `cleanup-patch-20261225` now only delete
   `/root/portainer-20261218` and `/root/patch-20261218`.

@@ -1,10 +1,12 @@
 #!/bin/sh
-# A branch of the portfolio on preview.chakkritton.com, beside the live site and apart from it:
+# A branch of the portfolio in a container of its own, beside the live site and apart from it. It had a domain on
+# 2026-12-23 only (the owner: nothing of it should turn up on Google); look at it from the Mac through a tunnel:
+#   ssh -N -L 3571:<the container's address, from docker inspect>:3000 vps
 #   ./preview.sh <branch>     build the branch and run it (again after every push to it)
 #   ./preview.sh --remove     take the container, its image, its checkout and its database away
 # It has a database of its own with a copy of what is published (no drafts, no Spotify token), made anew each time
-# beside the one in use, and a role that can open no other. No health check: a broken preview must not turn the status page red. The proxy
-# host (npm-hosts.py) keeps search engines, the studio and sign-in out.
+# beside the one in use, and a role that can open no other. No health check: a broken preview must not turn the status page
+# red. Take it away when the test is over: it uses the server's memory.
 set -eu
 cd "$(dirname "$0")"
 REPO=${REPOS:-/opt/apps/repos}/portfolio
@@ -20,7 +22,7 @@ if [ "${1:?branch, or --remove}" = --remove ]; then
   git -C "$REPO" worktree remove --force "$TREE" 2>/dev/null || true
   drop portfolio_preview portfolio_preview_a portfolio_preview_b
   rm -f "$ENVS/$NAME.env"
-  echo "preview removed (its DNS record and proxy host stay)"
+  echo "preview removed"
   exit 0
 fi
 
@@ -60,7 +62,7 @@ umask 077
   grep -E '^(MEDIA_INTERNAL_URL|NEXT_PUBLIC_MEDIA_URL|NEXT_PUBLIC_SITE_URL)=' "$ENVS/portfolio.env"
   echo "AUTH_SECRET=$(openssl rand -hex 32)"
   echo "AUTH_TRUST_HOST=true"
-  echo "AUTH_URL=https://preview.chakkritton.com"
+  echo "AUTH_URL=http://localhost:3571"
   echo "DATABASE_URL=postgresql://$DB:$pass@apps-db:5432/$DB"
   echo "DIRECT_URL=postgresql://$DB:$pass@apps-db:5432/$DB"
 } > "$ENVS/$NAME.env.next"

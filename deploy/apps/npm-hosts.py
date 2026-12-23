@@ -84,20 +84,6 @@ location ^~ /api/ {
 
 PORTFOLIO_PROBES = (Path(__file__).resolve().parents[1] / "hardening" / "npm-portfolio-probes.conf").read_text()
 
-# A branch of the portfolio (preview.sh): out of search engines, no studio, no sign-in, nothing counted as a visit, and
-# the live site's word on what the owner plays (one server asks Spotify, not two).
-PORTFOLIO_PREVIEW = """more_set_headers "X-Robots-Tag: noindex, nofollow";
-location ~ ^/((th|en|ja)/)?studio(/|$) { return 404; }
-location ~ ^/api/(auth|content|upload|attach|tags|link-preview|assistant|spotify/) { return 404; }
-location = /_a { return 204; }
-location = /api/spotify {
-  set $portfolio apps-portfolio:3000;
-  proxy_pass http://$portfolio;
-  proxy_set_header Host chakkritton.com;
-  proxy_set_header X-Forwarded-Proto https;
-}
-"""
-
 HOSTS = [
     (["chakkritton.com", "www.chakkritton.com"], "apps-portfolio", 3000, proxied("/media/", "apps-media:8793", "studio uploads (media service)") + PORTFOLIO_PROBES),
     (["expenses.chakkritton.com"], "apps-expenses", 3000, proxied("/data/", "apps-dbgw:8791", "the app's data API (database gateway → PostgREST / reminders)")),
@@ -107,7 +93,6 @@ HOSTS = [
     (["calorieflow.chakkritton.com"], "apps-calorieflow", 3000, "client_max_body_size 70m;\n" + CALORIEFLOW_API),
     (["health.chakkritton.com"], "apps-health", 8789, ""),  # the status Worker's view inside the VPS
     (["updates.chakkritton.com"], "symos-updates", 8080, ""),  # SymOS's signed update feed (static)
-    (["preview.chakkritton.com"], "portfolio-preview", 3000, PORTFOLIO_PREVIEW),
     (["accounts.chakkritton.com"], "symos-accounts", 8080, "client_max_body_size 64k;\n"),  # SymOS accounts
 ]
 
