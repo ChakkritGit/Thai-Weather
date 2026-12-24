@@ -9,11 +9,12 @@
 | `drive-music` | Next.js (repo Drive-Music-Web) | drive-music.chakkritton.com | Vercel `drive-music` |
 | `calorieflow` | Next.js (repo CalorieFlowWeb): pages only, everything else through `calorieflow-api` | calorieflow.chakkritton.com | Firebase Hosting (IndexedDB only) |
 | `calorieflow-api` | Rust (CalorieFlowWeb `api/`): the whole API (own database, passkeys/Google, chat, calls, push scheduler) | calorieflow.chakkritton.com/api/ | (new) |
+| `kpi` | Next.js (repo KPI-Log): yearly KPIs, own database, Google and passkeys | kpi.chakkritton.com (proxy host in `deploy/hardening/npm-http.conf`) | (new, 2026-12-24) |
 | `sync` | Rust, Party Play protocol 2 (native state machine, SQLite storage) | drive-music.chakkritton.com/parties/ | Worker `drive-music-sync` |
 | `health` | Rust: every container's Docker health (host snapshot every 30 s) + the internal checks, for the status Worker; relays its alerts to Dock | health.chakkritton.com (needs `x-probe-secret`) | – |
 | `analytics` | Rust, page views + Web Vitals | every site's `/_a`, read in Dock ("สถิติเว็บ") | Vercel Analytics + Speed Insights |
 
-| `db` | Postgres 17 (`expenses`, `portfolio`, `calorieflow`) | internal only | Supabase databases |
+| `db` | Postgres 17 (`expenses`, `portfolio`, `calorieflow`, `kpi`) | internal only | Supabase databases |
 | `rest` + `dbgw` | PostgREST behind a Rust gateway that checks Supabase Auth sessions | expenses.chakkritton.com/data/ | Supabase `/rest/v1` |
 | `reminders` | Rust, Spent-Cost bill reminders (daily delivery receipts, scheduled in Bangkok) | internal | Edge Function `push-reminders` + pg_cron |
 | `media` | Rust, portfolio uploads | chakkritton.com/media/ | Supabase Storage bucket |
@@ -34,7 +35,7 @@ Nightly dumps: `apps-db-backup.timer` → `/opt/apps/backups/<db>-<date>.dump` (
 ## Backups and restore
 
 Dock → สำรอง makes `chakkritton-server-backup-<date>.zip`: `restore.sh`, `README.txt`, and `payload.enc`
-(AES-256 with the passphrase typed in Dock) with both databases, every Docker volume except caches,
+(AES-256 with the passphrase typed in Dock) with every database, every Docker volume except caches,
 the env files, the Origin certificate and each repo's commit. `restore.sh --check` verifies a bundle;
 `restore.sh` puts this server, or a fresh Ubuntu 24.04 one, back to it (auto-deploy is left off after).
 
@@ -51,7 +52,7 @@ the env files, the Origin certificate and each repo's commit. `restore.sh --chec
 journalctl -u apps-autodeploy -n 50                      # what the timer did
 ```
 
-**No downtime on deploy:** the four Next apps (and the weather site's `web`) have no `container_name`;
+**No downtime on deploy:** the Next apps (and the weather site's `web`) have no `container_name`;
 `../rollout.sh <service>` starts the new container next to the old one, waits for its healthcheck, gives
 NPM 12 s to re-resolve the shared alias (`apps-<app>`), then stops the old one. NPM's 2 s connect timeout
 (`deploy/hardening/npm-server_proxy.conf`) moves a request off a stopped container at once.

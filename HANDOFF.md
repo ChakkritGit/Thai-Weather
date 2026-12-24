@@ -40,6 +40,7 @@ Updated 2026-10-29 (Bangkok) by Codex, for the next agent. Read this file and
 | whiteboard.chakkritton.com | Whiteboard (Yjs rooms) | github.com/ChakkritGit/Whiteboard | VPS (`apps`) |
 | drive-music.chakkritton.com | Drive Music (Google Drive player, Party Play sync) | github.com/ChakkritGit/Drive-Music-Web | VPS (`apps`) |
 | calorieflow.chakkritton.com | CalorieFlow (calories/water/weight, AI coach, chat with friends and groups, Web Push, Apple Health via iOS Shortcut) | github.com/ChakkritGit/CalorieFlowWeb (**private**; `worker/` = AI Worker) | VPS (`apps`), own DB `calorieflow` in apps-db; AI = Cloudflare Worker `calorieflow-ai` |
+| kpi.chakkritton.com | KPI Log (a year of tasks, deliveries, projects and documents, four KPIs worked out from them; Excel both ways, tasks from ClickUp, a PDF report; open to everyone, Google or passkey) | github.com/ChakkritGit/KPI-Log (**private**) | VPS (`apps`), own DB `kpi` in apps-db |
 | docker.chakkritton.com | **Dock** — owner's server dashboard (containers, metrics, security watch, web stats, backups, chat + web push) | `deploy/dock/`, `deploy/apps/services`, `deploy/apps/rust-services` | VPS |
 | status.chakkritton.com | Status page | `deploy/apps/services/src/status/` + `deploy/status-worker/wrangler.toml` | **Cloudflare Worker** `status` (cron */5, KV) — off the VPS on purpose |
 | health.chakkritton.com | What the status Worker cannot see from outside (container health + internal services); needs `x-probe-secret` | `deploy/apps/rust-services/runtime` | VPS |
@@ -86,9 +87,9 @@ Python numerical worker and separate Python verification container retained. See
 
 ## 3. Deploying
 
-- **App repos** (WebProfile, Spent-Cost, Whiteboard, Drive-Music-Web): push to `main` → `apps-autodeploy.timer`
-  (every 2 min) pulls, builds and rolls out without downtime (`deploy/rollout.sh`). These four repos are
-  **private** (since 2026-10-22): each VPS checkout `/opt/apps/repos/<app>` fetches over SSH with its own
+- **App repos** (WebProfile, Spent-Cost, Whiteboard, Drive-Music-Web, CalorieFlowWeb, KPI-Log): push to `main` →
+  `apps-autodeploy.timer` (every 2 min) pulls, builds and rolls out without downtime (`deploy/rollout.sh`). These repos are
+  **private** (the first four since 2026-10-22): each VPS checkout `/opt/apps/repos/<app>` fetches over SSH with its own
   read-only GitHub deploy key (`/root/.ssh/github-deploy/<app>`, title `vps-autodeploy`; set in the checkout's
   `core.sshCommand` with `github-deploy/known_hosts`). A new private app repo needs the same. Native standalone
   services are owned by this repository and are deployed separately. Check: `ssh vps 'journalctl -u apps-autodeploy --since "-15 min" | grep -E "deployed|!!"'`.
@@ -151,10 +152,19 @@ Python numerical worker and separate Python verification container retained. See
   `CALORIEFLOW_PASSWORD` in `db.env`. Worker `calorieflow-ai` secrets: AI_SECRET (= calorieflow-api.env) and
   HEALTH_TOKEN (= the status Worker's CALORIEFLOW_HEALTH_TOKEN; the value is kept nowhere else — to rotate,
   generate one and pipe it into both).
+- KPI Log: `kpi.env` (APP_ORIGIN, APP_SECRET, DATABASE_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (a Web OAuth client in a
+  Google project of its own, set 2026-12-24), NEXT_SERVER_ACTIONS_ENCRYPTION_KEY) and `KPI_PASSWORD` in `db.env`. APP_SECRET
+  seals the ClickUp tokens: with a new one everybody connects ClickUp again. Optional: `SIGN_UP=closed` stops new accounts,
+  CLICKUP_CLIENT_ID and CLICKUP_CLIENT_SECRET show a "connect with ClickUp" button (redirect
+  `https://kpi.chakkritton.com/api/clickup/callback`).
 - Google Picker API key for Drive Music is commented out in `drive-music.env` (see §7).
 
 ## 5. Rules that cost time to rediscover
 
+- **Do not ask for a new DNS name in its first minute.** A public name server that is asked before Cloudflare has the record
+  keeps "no such name" for 30 minutes (the zone's SOA), for everybody who uses it: on 2026-12-24 kpi.chakkritton.com did not
+  open for the owner because of such a check at 1.1.1.1. Look at the record with `cf dns records list`, wait two minutes, then
+  ask. To clear 1.1.1.1: `curl -X POST 'https://one.one.one.one/api/v1/purge?domain=<name>&type=A'` (and AAAA, HTTPS).
 - **Never trigger extra forecast runs** (no manual `POST /runs`, avoid needless api restarts): one run uses
   ~2,135 of Open-Meteo's 10,000 free calls/day (2,135 locations × 10 variables = 1 call each); 4 scheduled
   runs ≈ 8,540. Keep `HOURLY` in `app/sources/openmeteo.py` at ≤ 10 variables (a test pins it): with 11 every
@@ -410,6 +420,28 @@ Performance moves ±10 between runs. The map page renders on the server now; onl
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### KPI Log, a new site: kpi.chakkritton.com (2026-12-24, Claude)
+
+- **What it is**: the owner's yearly KPI workbook as a site, open to everyone. The repo's `docs/design.md` holds the decisions,
+  the routes and the rules for the figures. The real workbook, and anything read from it, stays out of git. Migration
+  `001_init` has run on the live database: a change of the schema is a new step, never an edit of that one.
+- **Its proxy host is not in NPM's list.** It is `deploy/hardening/npm-http.conf`, put in place by `npm-conf.sh test` and then
+  `apply` (three files now: `http_top`, `http`, `server_proxy`). It uses the Origin certificate NPM keeps as `npm-5`; if NPM
+  ever renews that under another number, change the two paths. Limits per visitor: 10 pages a second (100 at once), 50
+  prefetches a second (500 at once), build files and pictures not counted, bodies up to 11 MB.
+- **`nginx -t` is not enough for a limit**: a `limit_req_zone` whose key changes under its old name passes the test, and the
+  running nginx then drops the whole reload with one `[emerg]` line in `/data/logs/fallback_error.log`. `npm-conf.sh apply`
+  watches that line and takes the files back. Give a changed zone a new name.
+- **Database**: role and database `kpi` in apps-db (15 connections, connect revoked from public), nightly dump
+  `kpi-<date>.dump`, and in Dock's server bundle. Checked: the dump restored into a throwaway database with the same rows; a
+  bundle made under a throwaway passphrase held `db/kpi.dump` and `env/kpi.env`. `db.env` has the new KPI_PASSWORD, so the next
+  full `docker compose up -d` in `deploy/apps` recreates apps-db: use `up -d --no-deps <service>` meanwhile.
+- **No memory or processor ceiling** (the owner's direction of 2026-10-19): `cpu_shares: 512` and `oom_score_adj: 500` put it
+  last in line instead. On the VPS, 10 to 20 requests at once: start page 39–74 a second, overview 34, tasks of a year with
+  150 rows 19 and with 5,000 rows 6 (p50 1.5 s); 250 MB at most.
+- **Watched** by the status page (`kpi`, `/api/health`, which asks the database at most every 5 s) and Dock's statistics.
+- **Portfolio**: KPI Log is in Programs: the built-in list and the icon in both looks, and a row in the table `Program`.
 
 ### Dock's page changes, Bun 1.4.5, figures and pictures on the desk (2026-12-24, Claude)
 
