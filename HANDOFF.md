@@ -557,7 +557,7 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   certificate 5, the origin CA certificate the other eight hosts have (to 2041); checked on the server, as Access hides
   the origin from outside. Certificates 2 and 3 were deleted the same day (owner: "ลบเลย"): `certbot delete` for
   npm-2 and npm-3, and `is_deleted` in NPM's database. Copies of both and of the database: `/root/npm-cert-20261222`,
-  removed 12-29 by `cleanup-nginx-20261229`.
+  removed 12-31 by `cleanup-patch-20261231` (the first timer was a transient unit and did not survive a reboot).
 - **Open, small**: the `*.before-db-move` env files are left over from the Supabase move. No DNSSEC or CAA. Cloudflare's
   minimum TLS is 1.3, so API clients limited to 1.2 cannot connect.
 - **Real visitors, p75, last 14 days**: portfolio LCP 0.66 s, Thai Weather 0.67 s, all good. Over the limit: CalorieFlow
@@ -610,7 +610,7 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   `/opt/apps/backups/cf_chattest-final-2026-12-22.dump`, removed by the 14-day cleanup. The env-gated PIN tests in
   CalorieFlow's API want a database of that name on 127.0.0.1:15432: create an empty one when they are next needed.
 - All ten other `apps-rust` services recreated on the new image, so Trivy sees them again. Rollback
-  `apps-rust:rollback-20261222`, removed 12-29 by `cleanup-nginx-20261229`.
+  `apps-rust:rollback-20261222` is removed.
 
 ### Libraries of every site moved to their newest versions (2026-12-22, Claude)
 
@@ -648,7 +648,7 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   In service 18:54-18:56 Bangkok with the corrected script: 34 forecast API answers and three collector ranges equal to the
   old images offline, run 20261222T0900Z kept, 31 containers and 0 unhealthy, eight sites clean in WebKit and Chromium, and
   a throwaway live room passed strokes, Thai text, deletes, cursors and a late joiner. The swap waits on
-  `/run/apps-autodeploy.lock` in silence while autodeploy builds. Old images: `:rollback-20261222b`, removed 12-29.
+  `/run/apps-autodeploy.lock` in silence while autodeploy builds. Old images: `:rollback-20261222b`, removed.
 - **Portfolio logo ornaments in 3D** (WebProfile 6144099, owner's ask): modelled in `scripts/festival-3d`, rendered once to
   WebPs of 3-8 KB; `?festival=christmas` (or another id) shows one out of season.
 - Way back: `:rollback-20261222` tags of all twelve images, removed by `cleanup-libs-20261229.timer` (a unit file).
