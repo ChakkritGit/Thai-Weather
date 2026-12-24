@@ -42,7 +42,6 @@ Updated 2026-10-29 (Bangkok) by Codex, for the next agent. Read this file and
 | calorieflow.chakkritton.com | CalorieFlow (calories/water/weight, AI coach, chat with friends and groups, Web Push, Apple Health via iOS Shortcut) | github.com/ChakkritGit/CalorieFlowWeb (**private**; `worker/` = AI Worker) | VPS (`apps`), own DB `calorieflow` in apps-db; AI = Cloudflare Worker `calorieflow-ai` |
 | docker.chakkritton.com | **Dock** — owner's server dashboard (containers, metrics, security watch, web stats, backups, chat + web push) | `deploy/dock/`, `deploy/apps/services`, `deploy/apps/rust-services` | VPS |
 | status.chakkritton.com | Status page | `deploy/apps/services/src/status/` + `deploy/status-worker/wrangler.toml` | **Cloudflare Worker** `status` (cron */5, KV) — off the VPS on purpose |
-| whoami.chakkritton.com | Just for fun: a terminal that types `whoami` (answers `chakkrit-ton`; plain text for curl), then `status --watch`: the status JSON as a live box table, polled every 15 s | `deploy/whoami-worker/` | **Cloudflare Worker** `whoami` (service binding `STATUS` → the status Worker, proxied at `/status.json`); deploy `cd deploy/whoami-worker && npx -y wrangler@4.144.0 deploy` |
 | health.chakkritton.com | What the status Worker cannot see from outside (container health + internal services); needs `x-probe-secret` | `deploy/apps/rust-services/runtime` | VPS |
 | nginx. / portainer.chakkritton.com | Nginx Proxy Manager / Portainer admin | images | VPS |
 
@@ -441,6 +440,9 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   `node scripts/desk-pictures.mjs` (a minute); it leaves holes where the site's colour shows, and holds the new year's
   numerals up to 2031. The snow at the foot of the intro is a smooth bank with a fine grain. Gallery got the snow and the two
   changes of the statistics, not the wall and the figures.
+- **whoami.chakkritton.com is deleted** (owner's ask): the Worker `whoami`, its custom domain and its DNS record. Nothing
+  linked to it. The code is in git history (`git checkout 29de731 -- deploy/whoami-worker`); `wrangler deploy` in that
+  folder would bring the site back.
 
 ### Drive Music in 3D; the portfolio's Desk look, now its `main`; nginx's limit per visitor (2026-12-23, Claude)
 
