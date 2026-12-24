@@ -79,9 +79,10 @@ CONF
   is "one visitor's 2000 scripts" "$(codes -H "$site" -H 'CF-Connecting-IP: 203.0.113.3' 'http://localhost/_next/static/x?[1-2000]')" "404 x2000"
   is "a way round by .." "$(codes --path-as-is -H "$site" -H 'CF-Connecting-IP: 203.0.113.4' 'http://localhost/_next/static/../../page?[1-2000]')" "200 x5??, 429 x14??"
   is "another site, 2000 pages" "$(codes -H 'Host: docker.chakkritton.com' -H 'CF-Connecting-IP: 203.0.113.1' 'http://localhost/page?[1-2000]')" "200 x2000"
-  # the site of npm-http.conf; its burst is 100, and ten more a second
+  # the site of npm-http.conf: 100 pages at once and ten more a second, and 500 and fifty of what is asked for ahead
   kpi() { v=$1 path=$2; shift 2; codes -k --resolve kpi.chakkritton.com:443:127.0.0.1 -H "CF-Connecting-IP: 203.0.113.$v" "$@" "https://kpi.chakkritton.com$path"; }
-  is "KPI Log, what a page asks for" "$(kpi 5 '/page?[1-60]')" "200 x60"
+  is "KPI Log, twenty pages in a hurry" "$(kpi 5 '/page?[1-20]'), $(kpi 5 '/page?[1-460]' -H 'Next-Router-Prefetch: 1')" "200 x20, 200 x460"
+  is "KPI Log, 2000 asked for ahead" "$(kpi 10 '/page?[1-2000]' -H 'Next-Router-Segment-Prefetch: /_tree')" "200 x5??, 429 x14??"
   is "KPI Log, one visitor's 1000 pages" "$(kpi 6 '/page?[1-1000]')" "200 x1??, 429 x8??"
   is "KPI Log, its scripts" "$(kpi 7 '/_next/static/x?[1-1000]')" "404 x1000"
   is "KPI Log, a body of 12 MB" "$(head -c 12000000 /dev/zero > "$T/large"; kpi 8 /page --data-binary @/t/large)" "413 x1"
