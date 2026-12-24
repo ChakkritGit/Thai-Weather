@@ -106,9 +106,15 @@ case "${1:?test or apply}" in
       live cp "$DIR/$f.conf" "$DIR/$f.before"
       docker exec -i $NPM tee "$DIR/$f.conf" < "npm-$f.conf" >/dev/null
     done
-    if live nginx -t; then
-      live nginx -s reload
+    # -t does not see what only the running nginx refuses, such as a limit that counts by something else under its old
+    # name; the reload is then dropped without a word, and only this log has it
+    LOG=/data/logs/fallback_error.log
+    refused() { live grep -ac '\[emerg\]' $LOG || true; }
+    seen=$(refused)
+    if live nginx -t && live nginx -s reload && sleep 2 && [ "$(refused)" = "$seen" ]; then
+      echo "the live nginx has the new settings"
     else
+      live tail -n 1 $LOG >&2
       for f in $FILES; do live mv "$DIR/$f.before" "$DIR/$f.conf"; done
       echo "nginx refused the change; the settings are as before" >&2
       exit 1
