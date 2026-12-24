@@ -193,15 +193,16 @@ services:
         aliases: [apps-calorieflow-api]
     env_file: ${ENVS:-/opt/apps/env}/calorieflow-api.env
 
-  # KPI Log. Open to anyone with an account, so it has a ceiling of its own: a large workbook or a crowd slows this
-  # site and not the others. Its limits count by the visitor's address, which the proxy host puts last in X-Forwarded-For.
+  # KPI Log. Anyone can have an account, so a crowd or a large workbook must slow this site and not the others: no fixed
+  # ceiling (HANDOFF, 2026-10-19), but half the others' share when all want the processor, and the first to go when the
+  # server runs out of memory. Its limits count by the visitor's address, which npm-http.conf puts last in X-Forwarded-For.
   kpi:
     <<: *next
     image: apps-kpi:local
     pull_policy: never
     env_file: ${ENVS:-/opt/apps/env}/kpi.env
-    mem_limit: 768m
-    cpus: 1.5
+    cpu_shares: 512
+    oom_score_adj: 500
     # no container_name: ../rollout.sh runs the new and the old side by side; the proxy reaches either by this alias
     networks:
       proxy:
