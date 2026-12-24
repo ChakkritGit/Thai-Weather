@@ -540,17 +540,12 @@ button.metric:hover { background: var(--color-bg-raised); }
   .home-title { margin-top: 56px; }
 }
 
-/* ---------------------------------------------------------- charts with thickness (lib/solid.ts) */
-.solid { --c: var(--color-chart-fine); --lift: #fff; }
+/* ---------------------------------------------------------- bars with thickness (lib/chart-shapes.ts) */
+.solid { --c: var(--color-chart-fine); }
 .solid--coarse { --c: var(--color-chart-coarse); }
 .solid path { fill: var(--f); stroke: var(--f); stroke-width: 0.5; stroke-linejoin: round; }
 .solid .front { --f: var(--c); }
 .solid .side { --f: color-mix(in srgb, var(--c) 70%, #000); }
-.solid .s2 { --f: color-mix(in srgb, var(--c) 44%, var(--lift)); }
-.solid .s1 { --f: color-mix(in srgb, var(--c) 52%, var(--lift)); }
-.solid .s0 { --f: color-mix(in srgb, var(--c) 60%, var(--lift)); }
-.solid .s-1 { --f: color-mix(in srgb, var(--c) 72%, var(--lift)); }
-.solid .s-2 { --f: color-mix(in srgb, var(--c) 86%, var(--lift)); }
-.solid .under { --f: color-mix(in srgb, var(--c) 78%, #000); }
-/* the comparison stays the lighter of the two: its dashed edge says which it is */
+.solid .top { --f: color-mix(in srgb, var(--c) 60%, #fff); }
+/* the comparison stays the lighter of the two */
 .solid--coarse path { opacity: 0.38; }

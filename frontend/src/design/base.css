@@ -1500,11 +1500,11 @@ h1.home-title {
   font-family: var(--font-family-sans);
   font-variant-numeric: tabular-nums;
 }
-.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.chart .line--fine { stroke: var(--color-chart-fine); }
-.chart .line--coarse { stroke: var(--color-chart-coarse); stroke-dasharray: 5 4; }
-.chart .bar--fine { fill: var(--color-chart-fine); }
-.chart .bar--coarse { fill: var(--color-chart-coarse); }
+.chart .line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line--fine { stroke: var(--color-chart-fine); stroke-width: 2.25; }
+.chart .line--coarse { stroke: var(--color-chart-coarse); stroke-width: 1.75; stroke-dasharray: 4 4; }
+.chart .wash-top { stop-color: var(--color-chart-fine); stop-opacity: 0.34; }
+.chart .wash-foot { stop-color: var(--color-chart-fine); stop-opacity: 0; }
 .chart .now-line { stroke: var(--color-border-strong); stroke-width: 1; opacity: 0.8; }
 .chart .now-dot { fill: var(--color-border-strong); }
 .chart .now-label { fill: var(--color-fg-muted); font-size: 10px; font-weight: 500; }

@@ -1,6 +1,6 @@
 // Small SVG time-series charts for Dock (no dependencies).
-// Solid shapes with one light from the left, as the containers' stage: an area is a cut block, a line a ribbon, a
-// column a box. Only depth is drawn askew, up and to the right: every front edge stands exactly on the axes.
+// Lines and areas are flat, for the many figures of a day to be read. A column is a box lit from the left, as those of the
+// containers' stage: its depth is drawn askew, up and to the right, and its front stands exactly on the axes.
 // Hairline grid, one y-axis. Crosshair + tooltip listing every series (pointer and keyboard),
 // legend for >= 2 series, a table view for every chart. All text is set with textContent.
 import { LOCALE, tx } from './i18n.js';
@@ -30,6 +30,8 @@ const recolour = () => { colours.clear(); live.forEach((change) => change()); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolour);
 // … or when the theme is picked in Dock (i18n.js setTheme)
 window.addEventListener('dock-theme', recolour);
+
+let washes = 0; // the areas' gradients so far: each needs an id of its own in the page
 
 // Charts take turns: only those on or near the screen are drawn, and no more a frame than fits in SLICE. The overview
 // has 75, two of them on the screen: drawing them all at once held every visit to it still for 0.2 to 1.7 s.
@@ -85,23 +87,14 @@ function timeTicks(start, end, width) {
   return out.length ? out : [(start + end) / 2];
 }
 
-/**
- * The top of a cut block, or a whole ribbon: the edge `pts` ([x, y] left to right) pushed back by `depth`. Parts that
- * lean the same way share a path and a shade, `s-2` (falls away from the light) to `s2` (faces it); `under` is a ribbon
- * so steep that its lower side shows. Left to right, since what is further right stands nearer.
- */
-function ribbon(pts, [dx, dy]) {
-  const out = [];
-  const lean = dy / dx;
-  let last = null;
-  for (let i = 1; i < pts.length; i++) {
-    const [[ax, ay], [bx, by]] = [pts[i - 1], pts[i]];
-    const rise = (ay - by) / Math.max(0.1, bx - ax);
-    const shade = rise > lean ? 'under' : `s${Math.round(Math.max(-1, Math.min(1, rise / lean)) * 2)}`;
-    if (last?.shade !== shade) out.push((last = { shade, d: '' }));
-    last.d += `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}l${dx},${-dy}L${(ax + dx).toFixed(1)},${(ay - dy).toFixed(1)}Z`;
-  }
-  return out.map(({ shade, d }) => el('path', { d, class: shade }));
+/** A column from `y0` (its foot) up to `y1`, `deep` px deep: its side, top and front. */
+function box(xL, xR, y0, y1, deep) {
+  const up = deep * 0.78;
+  return [
+    el('path', { d: `M${xR},${y0}V${y1}l${deep},${-up}V${y0 - up}Z`, class: 'side' }),
+    el('path', { d: `M${xL},${y1}H${xR}l${deep},${-up}H${xL + deep}Z`, class: 'top' }),
+    el('path', { d: `M${xL},${y0}V${y1}H${xR}V${y0}Z`, class: 'front' }),
+  ];
 }
 
 /** Sum consecutive points so a columns chart never has more than `max` bars (counters only). */
@@ -211,7 +204,6 @@ export function chart(host, initial) {
     const compact = !!o.compact;
     const W = Math.max(120, width);
     const H = tall();
-    const depth = compact ? [5, 4] : [9, 7];
     const m = compact ? { l: 0, r: 6, t: 9, b: 2 } : { l: 46, r: 14, t: 14, b: 24 };
     let { times } = o;
     let series = o.series.map((ser) => ({ ...ser, color: resolve(ser.color) }));
@@ -283,6 +275,64 @@ export function chart(host, initial) {
         s.append(label);
       }
     }
+
+    /** one series' shapes, coloured from its own colour by the style sheet */
+    const add = (ser, shapes, cls) => {
+      const g = el('g', { class: cls });
+      g.style.setProperty('--c', ser.color);
+      g.append(...shapes);
+      s.append(g);
+    };
+    const most = pw / 2; // two px a sample: closer ones cannot be told apart, only cost time
+    // areas that stand on each other share their samples, or slivers would show between them
+    const shared = o.kind === 'stack' ? pick(n, most, (i) => tops.reduce((a, col) => (col[i] === null ? a : Math.max(a ?? 0, col[i])), null)) : null;
+    /** the stretches without a gap, as [x, top] */
+    const runs = (si) => {
+      const out = [[]];
+      for (const i of shared ?? pick(n, most, (j) => tops[si][j])) {
+        if (tops[si][i] === null) out.push([]);
+        else out[out.length - 1].push([pointX(i).toFixed(1), y(tops[si][i]).toFixed(1)]);
+      }
+      return out.filter((r) => r.length > 1);
+    };
+    if (o.kind === 'columns') {
+      for (let i = 0; i < n; i++) {
+        const span = calendar ? slot : x(ends[i]) - x(times[i]);
+        const bw = Math.max(2, Math.min(24, span * 0.72));
+        // no deeper than half its height, or a small count would look like a larger one
+        const deep = Math.min(compact ? 5 : 9, bw * 0.5, (y(0) - y(Math.max(...tops.map((col) => col[i] ?? 0)))) * 0.5);
+        const cx = pointX(i);
+        series.forEach((ser, si) => {
+          const top = tops[si][i];
+          const base = bases[si][i];
+          if (top === null || top <= base) return;
+          const [y0, y1] = [y(base), y(top)];
+          if (y0 - y1 < 0.5) return;
+          add(ser, box(cx - bw / 2, cx + bw / 2, y0, y1, deep), 'solid');
+        });
+      }
+    } else {
+      const floor = H - m.b;
+      // the highest total of a stack first: the ones under it are painted over it, each down to the floor
+      const order = o.kind === 'stack' ? [...series.keys()].reverse() : [...series.keys()];
+      for (const si of order) {
+        const shapes = [];
+        const wash = o.kind === 'area' && `wash-${++washes}`;
+        if (wash) {
+          const fade = el('linearGradient', { id: wash, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: m.t, y2: floor });
+          fade.append(el('stop', { offset: 0, class: 'wash-top' }), el('stop', { offset: 1, class: 'wash-foot' }));
+          shapes.push(fade);
+        }
+        for (const run of runs(si)) {
+          const edge = `M${run.map((p) => p.join(',')).join('L')}`;
+          if (o.kind !== 'line') shapes.push(el('path', { d: `${edge}V${floor}H${run[0][0]}Z`, ...(wash ? { fill: `url(#${wash})` } : { class: 'band' }) }));
+          shapes.push(el('path', { d: edge, class: 'line' }));
+        }
+        add(series[si], shapes);
+      }
+      // the grid again, faint, over a stack: a value can be read without following a line past it
+      if (o.kind === 'stack' && !compact) for (const tv of ticks.slice(1)) s.append(el('line', { x1: m.l, x2: W - m.r, y1: Math.round(y(tv)) + 0.5, y2: Math.round(y(tv)) + 0.5, class: 'gridline-on' }));
+    }
     if (o.ref) {
       const yy = Math.round(y(o.ref.value)) + 0.5;
       s.append(el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: 'ref' }));
@@ -291,61 +341,6 @@ export function chart(host, initial) {
         label.textContent = o.ref.label;
         s.append(label);
       }
-    }
-
-    /** one series' faces, coloured from its own colour by the style sheet */
-    const solid = (ser, ...faces) => {
-      const g = el('g', { class: 'solid' });
-      g.style.setProperty('--c', ser.color);
-      g.append(...faces);
-      s.append(g);
-    };
-    const side = (px, y0, y1, [dx, dy]) => el('path', { d: `M${px},${y0}V${y1}l${dx},${-dy}V${y0 - dy}Z`, class: 'side' });
-    const most = pw / 2; // two px a sample: closer ones cannot be told apart, only cost time
-    // blocks that stand on each other share their samples, or slivers would show between them
-    const shared = o.kind === 'stack' ? pick(n, most, (i) => tops.reduce((a, col) => (col[i] === null ? a : Math.max(a ?? 0, col[i])), null)) : null;
-    /** the stretches without a gap, as [x, top, base] */
-    const runs = (si) => {
-      const out = [[]];
-      for (const i of shared ?? pick(n, most, (j) => tops[si][j])) {
-        if (tops[si][i] === null) out.push([]);
-        else out[out.length - 1].push([pointX(i), y(tops[si][i]), y(bases[si][i])]);
-      }
-      return out.filter((r) => r.length > 1);
-    };
-    if (o.kind === 'columns') {
-      for (let i = 0; i < n; i++) {
-        const span = calendar ? slot : x(ends[i]) - x(times[i]);
-        const bw = Math.max(2, Math.min(24, span * 0.72));
-        const deep = [Math.min(depth[0], bw * 0.5), Math.min(depth[1], bw * 0.4)];
-        const cx = pointX(i);
-        series.forEach((ser, si) => {
-          const top = tops[si][i];
-          const base = bases[si][i];
-          if (top === null || top <= base) return;
-          const [y0, y1] = [y(base), y(top)];
-          if (y0 - y1 < 0.5) return;
-          const [xL, xR] = [cx - bw / 2, cx + bw / 2];
-          solid(ser, side(xR, y0, y1, deep), ...ribbon([[xL, y1], [xR, y1]], deep), el('path', { d: `M${xL},${y0}V${y1}H${xR}V${y0}Z`, class: 'front' }));
-        });
-      }
-    } else {
-      // blocks stand on each other (stack) or share the floor (area): a later one is drawn over an earlier one's top
-      series.forEach((ser, si) => {
-        for (const run of runs(si)) {
-          const edge = run.map(([px, top]) => [px, top]);
-          const path = (pts) => `M${pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join('L')}`;
-          if (o.kind === 'line') {
-            solid(ser, ...ribbon(edge, depth), el('path', { d: path(edge), class: 'edge' }));
-            continue;
-          }
-          const [px, top, base] = run[run.length - 1];
-          const front = `${path(edge)}L${run.slice().reverse().map(([bx, , by]) => `${bx.toFixed(1)},${by.toFixed(1)}`).join('L')}Z`;
-          solid(ser, side(px, base, top, depth), ...ribbon(edge, depth), el('path', { d: front, class: 'front' }));
-        }
-      });
-      // the grid again, faint, over the blocks' fronts: a value can be read without following a line past them
-      if (o.kind !== 'line' && !compact) for (const tv of ticks.slice(1)) s.append(el('line', { x1: m.l, x2: W - m.r, y1: Math.round(y(tv)) + 0.5, y2: Math.round(y(tv)) + 0.5, class: 'gridline-on' }));
     }
     // crosshair + markers layer
     const cross = el('g', { class: 'cross', visibility: 'hidden' });

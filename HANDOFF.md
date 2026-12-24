@@ -552,10 +552,12 @@ Thai Weather (`frontend/`):
 - Sharing: `/provinces/<slug>?t=YYYYMMDDHH` (Thai time) is its own address with a card drawn from that hour
   (`lib/og.tsx`). The share sheet also makes a 1080x1920 story picture in the browser (`lib/story.ts`,
   `lib/captureMap.ts`) and hands it to the phone's own share sheet: a site cannot post to Instagram itself.
-- Charts are solid shapes (`lib/solid.ts`): the front edge stands on the axes, only the depth is askew.
+- Charts (`lib/chart-shapes.ts`): a line is flat, with a wash under the fine one, and curved so that it never leaves the
+  values of its two hours. Only bars have thickness, no deeper than half their height. Until 12-24 lines were 3D ribbons:
+  the owner found them hard to read (one hid the other, 0 % looked like 5) and picked look A, flat, of three.
 
 Dock (`deploy/dock/www`): light grey room, white cards, large thin figures, green for what is live. `stage.js` draws a
-column per container (SVG, no WebGL); `charts.js` draws areas as blocks, lines as ribbons and columns as boxes. From
+column per container (SVG, no WebGL); `charts.js` draws lines and areas flat (12-24, the same pick) and columns as boxes. From
 1000 px the menu is a row of pills at the top (`nav.tabs` itself); below that the glass bar as before.
 
 Not tested on a real iPhone at deploy time: how smoothly the software 3D map moves, and handing a story to Instagram.

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fmtHour, fmtKm, fmtNum, fmtStep, thaiHour } from '../lib/format';
-import { box, ribbon, type Depth } from '../lib/solid';
+import { box, curve } from '../lib/chart-shapes';
 import { useT } from '../i18n';
 
 export interface ChartSeries {
@@ -29,7 +29,6 @@ interface Props {
 }
 
 const M = { top: 14, right: 16, bottom: 22, left: 34 };
-const DEPTH: Depth = [8, 6];
 
 function niceTicks(lo: number, hi: number, count = 4): number[] {
   const span = hi - lo || 1;
@@ -43,8 +42,8 @@ function niceTicks(lo: number, hi: number, count = 4): number[] {
 
 /**
  * Single-axis time-series chart (lines and/or bars sharing one unit) with a
- * crosshair tooltip. Lines are ribbons and bars are boxes (lib/solid.ts). The fine series is solid blue, the coarse series dashed
- * orange – colour + dash so identity never relies on colour alone.
+ * crosshair tooltip. The fine series is solid blue, the coarse series dashed orange – colour + dash so identity never
+ * relies on colour alone. Lines are flat, bars have thickness (lib/chart-shapes.ts).
  */
 export function TimeSeriesChart({ title, times, series, unit, digits = 1, height = 150, nowIndex, zeroBased, yMax, fineKm, coarseKm }: Props) {
   const { lang, t } = useT();
@@ -128,6 +127,7 @@ export function TimeSeriesChart({ title, times, series, unit, digits = 1, height
   const xTicks = times.map((t, i) => (thaiHour(t) % 6 === 0 ? i : -1)).filter((i) => i >= 0);
   const daySeps = times.map((t, i) => (i > 0 && thaiHour(t) === 0 ? i : -1)).filter((i) => i >= 0);
   const lineSeries = series.filter((s) => s.kind === 'line');
+  const points = (s: ChartSeries) => s.values.map((v, i) => [x(i), y(v)] as const);
   const lastLabelled = lineSeries.length >= 2 && lineSeries.length <= 4;
   // end labels: lines that end close together (both at 0 % rain, say) stack instead of printing over each other,
   // and the top one stays inside the plot
@@ -184,20 +184,21 @@ export function TimeSeriesChart({ title, times, series, unit, digits = 1, height
           <g key={s.key} className={`solid solid--${s.tone}`}>
             {s.values.map((v, i) =>
               v > 0
-                ? box(x(i) - barW / 2 + (bars.length > 1 ? (k - 0.5) * (barW / 2) : 0), bars.length > 1 ? barW / 2 : barW, y(lo), y(v), [barW * 0.45, barW * 0.34]).map((f) => (
+                ? box(x(i) - barW / 2 + (bars.length > 1 ? (k - 0.5) * (barW / 2) : 0), bars.length > 1 ? barW / 2 : barW, y(lo), y(v)).map((f) => (
                     <path key={`${i}${f.shade}`} className={f.shade} d={f.d} />
                   ))
                 : null,
             )}
           </g>
         ))}
-        {lineSeries.map((s) => (
-          <g key={s.key} className={`solid solid--${s.tone}`}>
-            {ribbon(s.values.map((v, i) => [x(i), y(v)] as const), DEPTH).map((f, i) => (
-              <path key={i} className={f.shade} d={f.d} />
-            ))}
-            <polyline className={`line line--${s.tone}`} points={s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')} />
-          </g>
+        <linearGradient id={`${uid}-wash`} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={M.top} y2={M.top + ih}>
+          <stop offset={0} className="wash-top" />
+          <stop offset={1} className="wash-foot" />
+        </linearGradient>
+        {lineSeries.map((s) => s.tone === 'fine' && <path key={s.key} d={curve(points(s), M.top + ih)} fill={`url(#${uid}-wash)`} />)}
+        {/* the fine line, first of the two, over the comparison */}
+        {[...lineSeries].reverse().map((s) => (
+          <path key={s.key} className={`line line--${s.tone}`} d={curve(points(s))} />
         ))}
         {endLabels.map(({ s, y: ly }) => (
           <text key={s.key} className="direct-label" x={x(n - 1) - 2} y={ly} textAnchor="end">
