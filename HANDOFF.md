@@ -135,7 +135,8 @@ Python numerical worker and separate Python verification container retained. See
 - Admin passwords: macOS Keychain on the owner's Mac — `security find-internet-password -s <host> -w`
   for nginx.chakkritton.com, portainer.chakkritton.com, docker.chakkritton.com (user `admin` for the last
   two), and the VPS root password (host = the VPS IP, console only). Supabase CLI token: Keychain "Supabase CLI".
-- Status Worker secrets: PROBE_SECRET (= `health.env`), HEALTH_TOKEN, CALORIEFLOW_HEALTH_TOKEN, ALERT_TO.
+- Status Worker secrets: PROBE_SECRET (= `health.env`), HEALTH_TOKEN (= the portfolio assistant Worker's; kept nowhere else,
+  so to rotate it set a new value on both), CALORIEFLOW_HEALTH_TOKEN, ALERT_TO.
 - Dock chat (`chat.env`): ALERT_SECRET, and since 2026-11-19 LLM_PROVIDER=openai, LLM_BASE_URL
   (`https://docker.chakkritton.com/ai/v1`), LLM_MODEL (one of the Worker's MODELS), LLM_API_KEY = Worker `dock-ai`'s
   AI_SECRET (the value is kept nowhere else; to rotate, generate one, pipe it into `wrangler secret put AI_SECRET`
@@ -316,8 +317,8 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   and rebuild. Same day dock-metrics moved to DB-IP 2026-12 (11593ff; a full-mode candidate on a temp data dir and
   127.0.0.1 only loaded 366,769 IPv4 + 344,474 IPv6 ranges, 0 unlocated; live swap healthy in 9 s, 7-day history
   intact, no security event for the candidate since it was neither compose nor privileged; rollback tag removed
-  after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` and two SymOS accounts-DB
-  dumps (`symos-accounts-db-20261201.sql`, `-20261203.sql`, 0600), which are the owner's call.
+  after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` (the two SymOS
+  accounts-DB dumps of December 1 and 3 were deleted 2026-12-24 with the owner's yes; the nightly backup has that database).
 - **Patches (checked 2026-12-24, nightly Trivy + host + npm audit + OSV):** host has nothing pending, no fixable
   CRITICAL/HIGH in our images. Waiting for the 14-day rule: krb5 1.22.5 in `apps-db` and `apps-turn` (built 12-19, from
   2027-01-02; only a Kerberos server is affected). Waiting for others: Portainer's 4 fixable HIGH (2.45.6 is its newest),
@@ -558,7 +559,7 @@ last night's Trivy scan, container logs, real visitors' Web Vitals.
   the origin from outside. Certificates 2 and 3 were deleted the same day (owner: "ลบเลย"): `certbot delete` for
   npm-2 and npm-3, and `is_deleted` in NPM's database. Copies of both and of the database: `/root/npm-cert-20261222`,
   removed 12-31 by `cleanup-patch-20261231` (the first timer was a transient unit and did not survive a reboot).
-- **Open, small**: the `*.before-db-move` env files are left over from the Supabase move. No DNSSEC or CAA. Cloudflare's
+- **Open, small**: no DNSSEC or CAA. (The three `*.before-db-move` env files were deleted 2026-12-24.) Cloudflare's
   minimum TLS is 1.3, so API clients limited to 1.2 cannot connect.
 - **Real visitors, p75, last 14 days**: portfolio LCP 0.66 s, Thai Weather 0.67 s, all good. Over the limit: CalorieFlow
   INP 320 ms (17 samples; over 28 days, 19 of 56 phone visits had a tap of 240-456 ms, desktop none) and Whiteboard TTFB 950 ms (visitors abroad; Thailand 526 ms). Both followed up below.
