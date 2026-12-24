@@ -66,7 +66,7 @@ fn literal(s: &str) -> String {
     format!("'{}'", s.replace('\'', "''"))
 }
 fn database_allowed(s: &str) -> bool {
-    ["postgres", "expenses", "portfolio", "calorieflow"].contains(&s)
+    ["postgres", "expenses", "portfolio", "calorieflow", "kpi"].contains(&s)
 }
 fn schema_allowed(s: &str) -> bool {
     !s.is_empty() && s != "information_schema" && !s.starts_with("pg_")

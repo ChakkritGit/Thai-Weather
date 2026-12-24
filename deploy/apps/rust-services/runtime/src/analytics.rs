@@ -27,7 +27,7 @@ const VITALS: [&str; 5] = ["LCP", "INP", "CLS", "FCP", "TTFB"];
 const PER_MINUTE: u32 = 120;
 const MAX_CLIENTS: usize = 50_000;
 const MAX_TAP: usize = 200;
-const HOSTS: &str = "chakkritton.com,expenses.chakkritton.com,whiteboard.chakkritton.com,drive-music.chakkritton.com,calorieflow.chakkritton.com,thai-weather.chakkritton.com";
+const HOSTS: &str = "chakkritton.com,expenses.chakkritton.com,whiteboard.chakkritton.com,drive-music.chakkritton.com,calorieflow.chakkritton.com,kpi.chakkritton.com,thai-weather.chakkritton.com";
 struct Analytics {
     db: Mutex<Connection>,
     hosts: Vec<String>,

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Any of the four Next.js apps, built from its own repo without changing it:
+# Any of the Next.js apps, built from its own repo without changing it:
 #   docker build -f next.Dockerfile --build-context app=<repo checkout> --secret id=env,src=<app>.env .
 # The env file is mounted only while `next build` runs (NEXT_PUBLIC_* values are inlined into the bundle);
 # it is never copied into an image layer. At runtime the same file comes in through env_file.

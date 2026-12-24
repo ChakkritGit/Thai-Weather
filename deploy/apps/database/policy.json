@@ -29,5 +29,18 @@
       "usage": ["user_id", "day", "kind", "count"],
       "users": ["id", "name", "gender", "age", "height_cm", "weight_kg", "target_kg", "activity", "goal", "manual_tdee", "water_goal", "notify_daily", "notify_meal", "notify_water", "onboarded", "created_at", "locale", "theme", "skin", "avatar_at", "lock_after"]
     }
+  },
+  "kpi": {
+    "public": {
+      "users": ["id", "created_at"],
+      "years": ["id", "user_id", "year", "starts_on", "ends_on", "work_basis", "closed_at", "pulled_at", "created_at"],
+      "goals": ["year_id", "kind", "active", "target", "updated_at"],
+      "milestones": ["id", "year_id", "due_on", "delivered_on", "result", "created_at", "updated_at", "deleted_at"],
+      "initiatives": ["id", "year_id", "status", "planned_on", "deployed_on", "created_at", "updated_at", "deleted_at"],
+      "tasks": ["id", "year_id", "day", "category", "effort", "status", "minutes", "created_at", "updated_at", "deleted_at"],
+      "documents": ["id", "year_id", "status", "created_at", "updated_at", "deleted_at"],
+      "document_items": ["id", "document_id", "created_at", "updated_at", "deleted_at"],
+      "schema_migrations": ["id", "ran_at"]
+    }
   }
 }

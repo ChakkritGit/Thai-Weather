@@ -6,7 +6,7 @@ set -eu
 dir=/opt/apps/backups
 mkdir -p "$dir" && chmod 700 "$dir"
 day=$(date +%F)
-for db in expenses portfolio calorieflow; do
+for db in expenses portfolio calorieflow kpi; do
   docker exec apps-db pg_dump -U postgres -Fc "$db" > "$dir/$db-$day.dump.tmp"
   mv "$dir/$db-$day.dump.tmp" "$dir/$db-$day.dump"
 done

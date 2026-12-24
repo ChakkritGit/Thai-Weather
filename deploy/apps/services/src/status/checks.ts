@@ -1,6 +1,6 @@
 import { INTERNAL_IDS, type CheckId, type Env, type HealthReport, type Result, type FailureReason } from './types'
 
-export const CHECKS: { id: CheckId; group: 'server' | 'thaiweather' | 'portfolio' | 'spentcost' | 'whiteboard' | 'drivemusic' | 'calorieflow'; name: string; hourly?: true }[] = [
+export const CHECKS: { id: CheckId; group: 'server' | 'thaiweather' | 'portfolio' | 'spentcost' | 'whiteboard' | 'drivemusic' | 'calorieflow' | 'kpi'; name: string; hourly?: true }[] = [
   { id: 'server', group: 'server', name: 'เซิร์ฟเวอร์และ container' },
   { id: 'weather', group: 'thaiweather', name: 'Thai Weather' },
   { id: 'weatherapi', group: 'thaiweather', name: 'Thai Weather API' },
@@ -17,6 +17,7 @@ export const CHECKS: { id: CheckId; group: 'server' | 'thaiweather' | 'portfolio
   { id: 'calorieflow', group: 'calorieflow', name: 'CalorieFlow' },
   { id: 'calorieflowapi', group: 'calorieflow', name: 'CalorieFlow API' },
   { id: 'calorieflowai', group: 'calorieflow', name: 'โค้ช AI ของ CalorieFlow', hourly: true },
+  { id: 'kpi', group: 'kpi', name: 'KPI Log' },
 ]
 
 export const TIMEOUT_MS = 10_000
@@ -121,6 +122,8 @@ export async function runChecks(env: Env, scheduledTime: number): Promise<Result
     ...(hourly
       ? [httpCheck('calorieflowai', 'https://calorieflow.chakkritton.com/ai/health?ai=1', { headers: { 'x-health-token': env.CALORIEFLOW_HEALTH_TOKEN } }, jsonOk)]
       : []),
+    // ok only with its database answering
+    httpCheck('kpi', 'https://kpi.chakkritton.com/api/health', {}, jsonOk, 1),
   ])
   return results.flat()
 }

@@ -3,7 +3,7 @@
 # Roles mirror Supabase's, so the expenses schema, its RLS policies and PostgREST behave as they did there:
 #   anon / authenticated / service_role (no login; PostgREST switches to them per request)
 #   authenticator (PostgREST's login, may become those roles)    portfolio (Prisma's login)
-#   calorieflow (CalorieFlow's login, owns its database)
+#   calorieflow, kpi (CalorieFlow's and KPI Log's logins, each owns its database)
 set -eu
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
 create role anon nologin noinherit;
@@ -20,5 +20,13 @@ if [ -n "${CALORIEFLOW_PASSWORD:-}" ]; then
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
 create role calorieflow login password '${CALORIEFLOW_PASSWORD}';
 create database calorieflow owner calorieflow;
+SQL
+fi
+# KPI Log (2026-12-24): anyone can have an account there, so no other login reaches its database
+if [ -n "${KPI_PASSWORD:-}" ]; then
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
+create role kpi login password '${KPI_PASSWORD}' connection limit 15;
+create database kpi owner kpi;
+revoke connect, temporary on database kpi from public;
 SQL
 fi
