@@ -421,6 +421,18 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
 
 ## 9. Recent changes (2026-10-14 → 29)
 
+### SymOS's website, ready but not open (2026-12-26, Claude)
+
+- **Container `apps-symos-site-1`** (`deploy/apps/docker-compose.yml`): the slim nginx as user 101, read-only, on the proxy network,
+  8080. Everything it serves is in `/opt/symos-site`: `site/` (the pages), `files/` (the downloads, about 1.2 GB) and its own
+  `nginx.conf`. The SymOS repo fills it: `scripts/publish-site.sh [--files out]` builds, checks the files against the sums on the
+  pages, tries the rules in a throwaway container and swaps all of it in.
+- **No proxy host and no DNS name yet**: it shows in Dock and nowhere else. Opening it waits for the owner's yes. Then, as for KPI
+  Log: a server block in `deploy/hardening/npm-http.conf` (`npm-conf.sh test`, then `apply`; for `/files/` no temporary files,
+  `proxy_max_temp_file_size 0`), a proxied A record `symos`, the update feed (`scripts/publish-update.sh` there), the status page
+  and Dock's statistics, and SymOS in the place of `status` in the portfolio's Programs. Do not ask a public resolver for the new
+  name in its first two minutes.
+
 ### KPI Log, a new site: kpi.chakkritton.com (2026-12-24, Claude)
 
 - **What it is**: the owner's yearly KPI workbook as a site, open to everyone. The repo's `docs/design.md` holds the decisions,
