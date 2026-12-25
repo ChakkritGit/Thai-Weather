@@ -14,6 +14,7 @@
 #   health       Rust       health.chakkritton.com            (containers + internal checks for the status Worker)
 #   analytics    Rust       <every site>/_a → Dock "สถิติเว็บ" (was Vercel Analytics + Speed Insights)
 #   symos-updates nginx    updates.chakkritton.com/symos/  (SymOS's signed update feed, static files)
+#   symos-site    nginx    symos.chakkritton.com           (SymOS's website, static files; not open to the public yet)
 #   symos-accounts rust    accounts.chakkritton.com  (SymOS online accounts, recovery-key escrow; own Postgres)
 #   web, api, verify, weather-web-api        thai-weather.chakkritton.com (this repo; ../weather.yml)
 #
@@ -502,6 +503,34 @@ services:
     networks:
       proxy:
         aliases: [symos-updates]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+      start_interval: 2s
+
+  # SymOS's website (repo SymOS, scripts/publish-site.sh): static pages, the release files and nginx's rules, all from
+  # /opt/symos-site. As symos-updates above: its own user on 8080, read-only, nothing to write.
+  symos-site:
+    image: nginx-slim:local
+    build:
+      context: ../nginx
+    command: ["nginx", "-c", "/srv/nginx.conf", "-g", "daemon off;"]
+    restart: unless-stopped
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 32
+    tmpfs:
+      - /tmp
+    volumes:
+      - /opt/symos-site:/srv:ro
+    networks:
+      proxy:
+        aliases: [symos-site]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
