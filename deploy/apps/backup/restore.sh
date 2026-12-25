@@ -168,7 +168,7 @@ systemctl disable --now apps-autodeploy.timer >/dev/null 2>&1 || true
 say "Checking"
 sleep 20
 docker ps --format '{{.Names}}\t{{.Status}}' | sort
-for h in thai-weather.chakkritton.com chakkritton.com expenses.chakkritton.com whiteboard.chakkritton.com drive-music.chakkritton.com calorieflow.chakkritton.com kpi.chakkritton.com docker.chakkritton.com; do
+for h in thai-weather.chakkritton.com chakkritton.com expenses.chakkritton.com whiteboard.chakkritton.com drive-music.chakkritton.com calorieflow.chakkritton.com kpi.chakkritton.com symos.chakkritton.com docker.chakkritton.com; do
   printf '%-32s %s\n' "$h" "$(curl -sk -o /dev/null -m 15 -w '%{http_code}' --resolve "$h:443:127.0.0.1" "https://$h/")"
 done
 printf '%-32s %s\n' "health.chakkritton.com/ping" "$(curl -sk -o /dev/null -m 15 -w '%{http_code}' --resolve "health.chakkritton.com:443:127.0.0.1" "https://health.chakkritton.com/ping")"
@@ -179,7 +179,7 @@ Done. Notes:
   * Auto-deploy is OFF so the restored code stays. Turn it back on when you want the newest commits:
       systemctl enable --now apps-autodeploy.timer
   * A different server? Point the Cloudflare DNS records (chakkritton.com, www, thai-weather, expenses,
-    whiteboard, drive-music, calorieflow, kpi, health, docker, nginx, portainer) at this server's IP, proxied.
+    whiteboard, drive-music, calorieflow, kpi, symos, health, docker, nginx, portainer) at this server's IP, proxied.
     status.chakkritton.com is a Cloudflare Worker (deploy/status-worker): leave its DNS alone; it reads
     health.chakkritton.com with PROBE_SECRET from the restored health.env, so nothing to change there.
   * Logins (Nginx Proxy Manager, Portainer) are the same as when the bundle was made.

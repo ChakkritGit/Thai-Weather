@@ -14,6 +14,7 @@ const GROUPS = [
   { id: 'drivemusic', name: 'Drive Music' },
   { id: 'calorieflow', name: 'CalorieFlow' },
   { id: 'kpi', name: 'KPI Log' },
+  { id: 'symos', name: 'SymOS' },
 ] as const
 const LABEL = { up: 'ปกติ', slow: 'ช้า', down: 'ล่ม', unknown: 'ยังไม่มีข้อมูล' } as const
 
