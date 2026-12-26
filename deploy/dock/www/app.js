@@ -1834,6 +1834,59 @@ async function backupView(token) {
   await load();
 }
 
+// ------------------------------------------------------------------ problem reports from symos.chakkritton.com
+// deploy/apps/symos-reports. What people wrote is shown as text only; the answer shows on their report's own page.
+const REPORT_STATE = { new: ['', tx('ใหม่')], looking: ['warn', tx('กำลังดู')], fixed: ['ok', tx('แก้แล้ว')], closed: ['', tx('ปิดแล้ว')], spam: ['', tx('สแปม')] };
+const REPORT_AREA = { install: tx('เขียนการ์ด'), start: tx('เปิดเครื่อง'), desktop: tx('เดสก์ท็อป'), app: tx('แอปของ SymOS'), linux: tx('แอป Linux'), network: tx('เครือข่าย'), update: tx('อัปเดต'), site: tx('เว็บไซต์'), other: tx('อื่น ๆ') };
+const REPORT_BOARD = { pi4b: 'Pi 4 B', pi400: 'Pi 400', cm4: 'CM4', pi5: 'Pi 5', pi500: 'Pi 500', cm5: 'CM5', vm: tx('เครื่องเสมือน'), other: tx('รุ่นอื่น') };
+let reportFilter = 'open';
+
+async function reportsView(token) {
+  const list = h('div', { class: 'stack' }, h('div', { class: 'list no-enter' }, ...skelRows(2).children));
+  const seg = h('div', { class: 'segmented', role: 'group' });
+  shell(topBar(tx('ปัญหาที่แจ้งเข้ามา'), { back: '#/more', onRefresh: () => load() }), h('div', { class: 'stack' }, seg, list), tabs('#/more'));
+
+  const change = async (id, body) => {
+    await api(`/symos-reports/${id}`, { method: 'POST', body });
+    await load();
+  };
+  const reportCard = (r) => {
+    const [tone, word] = REPORT_STATE[r.state];
+    const answer = h('textarea', { class: 'field report-answer', rows: 3, maxlength: 4000, 'aria-label': tx('คำตอบถึงคนแจ้ง'), placeholder: tx('คำตอบถึงคนแจ้ง') });
+    answer.value = r.answer;
+    const fixedIn = h('input', { class: 'field', maxlength: 20, pattern: '[0-9.]*', 'aria-label': tx('แก้แล้วในเวอร์ชัน'), placeholder: tx('แก้แล้วในเวอร์ชัน') });
+    fixedIn.value = r.fixedIn;
+    const set = (state, label, primary) => h('button', { class: `btn${primary ? ' primary' : ''}`, type: 'button', onclick: (e) => {
+      e.currentTarget.disabled = true;
+      change(r.id, { state, answer: answer.value.trim(), fixedIn: fixedIn.value.trim() }).then(() => toast(tx('บันทึกแล้ว')), handleError);
+    } }, label);
+    return card(`#${r.id} · ${REPORT_AREA[r.area] ?? r.area}`, `SymOS ${r.version || '–'} · ${REPORT_BOARD[r.board] ?? r.board} · ${fmtDate.format(r.created)}`,
+      h('p', {}, h('span', { class: `pill ${tone}` }, tone ? h('span', { class: `dot ${tone}` }) : null, word)),
+      h('p', { class: 'report-text' }, r.what),
+      r.steps ? h('p', { class: 'report-text muted' }, `${tx('ก่อนหน้านั้น')}: ${r.steps}`) : null,
+      r.notes.map((n) => h('p', { class: 'report-text' }, h('span', { class: 'muted' }, `${fmtDate.format(n.created)} `), n.text)),
+      r.contact ? h('p', { class: 'meta' }, `${tx('ติดต่อ')}: ${r.contact}`) : null,
+      answer, fixedIn,
+      h('div', { class: 'report-actions' },
+        set('looking', tx('กำลังดู')), set('fixed', tx('แก้แล้ว'), true), set('closed', tx('ปิดเรื่อง')),
+        r.state === 'spam' ? set('new', tx('ไม่ใช่สแปม')) : set('spam', tx('สแปม')),
+        confirmButton(tx('ลบ'), tx('แตะอีกครั้งเพื่อลบ'), async () => {
+          await api(`/symos-reports/${r.id}`, { method: 'DELETE' });
+          await load();
+        }, { danger: true })));
+  };
+  const load = async () => {
+    const { counts, reports } = await api(`/symos-reports${reportFilter === 'spam' ? '?state=spam' : ''}`);
+    const shown = reports.filter((r) => reportFilter === 'spam' || (reportFilter === 'open') === ['new', 'looking'].includes(r.state));
+    const whole = await Promise.all(shown.slice(0, 50).map((r) => api(`/symos-reports/${r.id}`)));
+    if (token !== viewToken) return;
+    patchChildren(seg, [['open', tx('ยังเปิดอยู่'), counts.new + counts.looking], ['done', tx('เสร็จแล้ว'), counts.fixed + counts.closed], ['spam', tx('สแปม'), counts.spam]]
+      .map(([id, label, n]) => h('button', { type: 'button', 'aria-pressed': String(reportFilter === id), onclick: () => { reportFilter = id; load().catch(handleError); } }, `${label} ${fmtNum(n)}`)));
+    list.replaceChildren(...(whole.length ? whole.map(reportCard) : [h('p', { class: 'empty' }, tx('ไม่มีรายงานในหมวดนี้'))]));
+  };
+  await load();
+}
+
 // ------------------------------------------------------------------ more: backup + chat
 function moreView() {
   const item = (href, ic, title, sub, extra) => h('a', { class: 'row', href },
@@ -1847,6 +1900,7 @@ function moreView() {
       item('#/chat', 'chat', tx('แชท'), tx('สรุปรายเดือนจากระบบ และถาม–ตอบ'), badge()),
       item('#/database', 'disk', tx('ฐานข้อมูล'), tx('ดูและจัดการตาราง PostgreSQL')),
       item('#/backup', 'archive', tx('สำรองข้อมูล'), tx('ไฟล์สำรองทั้งเซิร์ฟเวอร์ และวิธีกู้คืน')),
+      item('#/reports', 'alert', tx('ปัญหาที่แจ้งเข้ามา'), tx('จากหน้าแจ้งปัญหาของ SymOS ตอบกลับและเปลี่ยนสถานะได้')),
       item('#/display', 'contrast', tx('การแสดงผล'), displaySummary())),
     tabs('#/more'));
 }
@@ -2165,6 +2219,7 @@ async function route() {
     else if (hash === '#/volumes') await volumesView(token);
     else if (hash === '#/web') await webView(token);
     else if (hash === '#/backup') await backupView(token);
+    else if (hash === '#/reports') await reportsView(token);
     else if (hash === '#/database') await databaseView(token, { h, tx, api, shell, topBar, tabs, handleError, fmtBytes, isCurrent: (t) => t === viewToken });
     else if (hash === '#/display') displayView();
     else if (hash === '#/more') moreView();

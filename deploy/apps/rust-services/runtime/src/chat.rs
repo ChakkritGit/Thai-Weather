@@ -225,9 +225,17 @@ impl App {
             }
             _ => return Ok((400, json!({"error":"bad alert"}))),
         };
+        // Dock's own pages may be named instead of the status page (problem reports: apps/symos-reports)
+        const DOCK: &str = "https://docker.chakkritton.com/";
+        let link = alert["link"]
+            .as_str()
+            .filter(|l| l.starts_with(DOCK) && l.len() <= 200);
         let msg = self.post(
             "system",
-            &format!("{title}\n{body}\nดูรายละเอียด: https://status.chakkritton.com"),
+            &format!(
+                "{title}\n{body}\nดูรายละเอียด: {}",
+                link.unwrap_or("https://status.chakkritton.com")
+            ),
             Some(if alert["kind"] == "up" { "up" } else { "down" }),
             &Value::Null,
         )?;
@@ -238,7 +246,7 @@ impl App {
             .take(40)
             .collect::<String>();
         self.push_all(
-            json!({"title":title,"body":body,"url":"/#/chat","tag":format!("status-{id}")}),
+            json!({"title":title,"body":body,"url":link.map_or("/#/chat",|l| &l[DOCK.len() - 1..]),"tag":format!("status-{id}")}),
         )
         .await;
         Ok((200, json!({"ok":true,"id":msg["id"]})))

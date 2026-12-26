@@ -1,0 +1,15 @@
+{
+  "name": "symos-reports",
+  "private": true,
+  "type": "module",
+  "description": "Problem reports from symos.chakkritton.com: the public form's receiver, and the owner's side for Dock",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "elysia": "1.4.32"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}

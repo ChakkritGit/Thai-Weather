@@ -1015,3 +1015,10 @@ html[lang='ja'] .splash-tag::after { content: 'サーバー管理'; }
 .solid .side { --f: color-mix(in srgb, var(--c) 70%, var(--drop)); }
 .solid .top { --f: color-mix(in srgb, var(--c) 60%, var(--lift)); }
 .gridline-on { stroke: #fff; stroke-opacity: 0.16; stroke-width: 1; }
+
+/* Problem reports: what a person wrote, with their own line breaks */
+.report-text { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card .field { background: var(--bg); }
+.report-answer { margin: 10px 0 8px; padding: 12px 14px; font: inherit; resize: vertical; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 6px; }
+.report-actions .btn { flex: 0 0 auto; padding-inline: 16px; white-space: nowrap; }

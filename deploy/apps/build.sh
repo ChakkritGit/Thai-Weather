@@ -19,6 +19,8 @@ case "$name" in
     docker buildx build --load -t apps-calorieflow-api:local "$REPOS/calorieflow/api" ;;
   db)
     docker buildx build --load -t apps-db:local db ;;
+  symos-reports)
+    docker buildx build --load -t symos-reports:local symos-reports ;;
   symos-accounts)
     docker buildx build --load -t symos-accounts:local symos-accounts ;;
   turn)

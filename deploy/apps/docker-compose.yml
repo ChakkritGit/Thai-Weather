@@ -14,7 +14,8 @@
 #   health       Rust       health.chakkritton.com            (containers + internal checks for the status Worker)
 #   analytics    Rust       <every site>/_a → Dock "สถิติเว็บ" (was Vercel Analytics + Speed Insights)
 #   symos-updates nginx    updates.chakkritton.com/symos/  (SymOS's signed update feed, static files)
-#   symos-site    nginx    symos.chakkritton.com           (SymOS's website, static files; not open to the public yet)
+#   symos-site    nginx    symos.chakkritton.com           (SymOS's website, static files)
+#   symos-reports Elysia   symos.chakkritton.com/report/   (what people report there; symos-reports-desk: the owner's side for Dock)
 #   symos-accounts rust    accounts.chakkritton.com  (SymOS online accounts, recovery-key escrow; own Postgres)
 #   web, api, verify, weather-web-api        thai-weather.chakkritton.com (this repo; ../weather.yml)
 #
@@ -531,6 +532,7 @@ services:
     networks:
       proxy:
         aliases: [symos-site]
+      symos-reports:
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -556,6 +558,47 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # Problem reports from symos.chakkritton.com (symos-reports/src/main.ts, Bun and Elysia): two containers of one image on
+  # one volume. What strangers write to stands on a network with the site's nginx alone and no way out; the owner's side
+  # answers Dock (its nginx asks for the sign-in first) and tells the chat how many are new. build.sh symos-reports
+  symos-reports: &symos-reports
+    image: symos-reports:local
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    tmpfs:
+      - /tmp
+    volumes:
+      - symos-reports:/data
+      - /opt/symos-site:/srv:ro
+    networks: [symos-reports]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+      start_interval: 2s
+  symos-reports-desk:
+    <<: *symos-reports
+    command: ["bun", "src/main.ts", "desk"]
+    env_file: ${ENVS:-/opt/apps/env}/symos-reports.env   # ALERT_SECRET, as in chat.env
+    environment:
+      ALERT_URL: http://apps-chat:8795/chat/alert
+    volumes:
+      - symos-reports:/data
+    networks: [dock, ops]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+      start_interval: 2s
 
   # Dock's chat: a summary of each month on its last evening, answers to what is typed (an LLM can be
   # plugged in through chat.env: Cloudflare Workers AI or any OpenAI-compatible server; since 2026-11-19
@@ -596,6 +639,10 @@ networks:
   symos-accounts:
     name: symos-accounts
     internal: true
+  # The site and the reports people write there, with no way out
+  symos-reports:
+    name: symos-reports
+    internal: true
   apps:
     name: apps-internal
   # chat, analytics and health only: a small egress network that the sites' containers are not on
@@ -613,6 +660,7 @@ networks:
 
 volumes:
   symos-accounts-db:
+  symos-reports:
   portfolio-cache:
   portfolio-gallery-cache:
   expenses-cache:
