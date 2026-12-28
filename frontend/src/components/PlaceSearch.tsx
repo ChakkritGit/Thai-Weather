@@ -3,10 +3,21 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, type Place } from '../lib/api';
 import { useT } from '../i18n';
+import { PlaceAnswers, narrow } from '../lib/placeSearch';
 import { GlassPane } from './GlassPane';
 import { Icon } from './Icon';
 
-/** A keyboard-accessible combobox; requests are debounced and old results never replace a new query. */
+/** Answers fetched in this tab; shared by every search box so a query asked before shows without a request. */
+const answers = new PlaceAnswers();
+
+/** Short enough to feel immediate after the last key, long enough to skip most keys of a word being typed. */
+const DEBOUNCE_MS = 120;
+
+/**
+ * A keyboard-accessible combobox; requests are debounced and old results never replace a new query.
+ * Queries asked before answer from memory, and while a longer query is on its way the places already
+ * shown that still match stay on screen instead of the list emptying on every key.
+ */
 export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) {
   const { lang } = useT();
   const th = lang === 'th';
@@ -18,8 +29,9 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) 
   const [active, setActive] = useState(-1);
   const [answer, setAnswer] = useState<{ query: string; places: Place[]; error: boolean } | null>(null);
   const q = query.trim();
-  const ready = answer?.query === q;
-  const places = ready ? answer.places : [];
+  const cached = q.length >= 2 ? answers.peek(q) : undefined;
+  const ready = answer?.query === q || cached !== undefined;
+  const places = answer?.query === q ? answer.places : cached ?? narrow(answer, q);
   const loading = q.length >= 2 && !ready;
   const label = th ? 'ค้นหาเมือง อำเภอ หรือจังหวัด' : 'Search cities, districts or provinces';
 
@@ -55,16 +67,22 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) 
 
   useEffect(() => {
     if (!open || q.length < 2) return;
+    const known = answers.get(q);
+    if (known) {
+      setAnswer({ query: q, places: known, error: false });
+      return;
+    }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       api.places(q, controller.signal)
         .then((data) => {
+          answers.set(q, data.places);
           if (!controller.signal.aborted) setAnswer({ query: q, places: data.places, error: false });
         })
         .catch(() => {
           if (!controller.signal.aborted) setAnswer({ query: q, places: [], error: true });
         });
-    }, 250);
+    }, DEBOUNCE_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
