@@ -1635,6 +1635,10 @@ thread (~200 ms on its final paint at 4x CPU throttling).
   `PUT|GET|DELETE /v1/devices/{id}` (a device's recovery key, wrapped on the device with a key from the account
   password: the server never sees the key). Tokens: 32 random bytes, SHA-256 stored, 180 days. Limits in memory:
   sign-up 5/h per visitor, sign-in 30/15 min per visitor and 10/15 min per address. No e-mail is ever sent.
+- Since 2027-01-01 a device sends `proof`, a value derived from the password, instead of the password (which opens the
+  escrows). Accounts from before (`scheme` 1) are asked to move at their next sign-in: 409 `{"error":"move","salt"}`,
+  answered with `moves` next to the proof. `password` is still taken from SymOS 0.1, and its proof derived here. The
+  derivation stands twice, here and in SymOS's `system/symos-account`, with the same test values: change both or none.
 - `accounts.chakkritton.com`: proxied A record (created by the owner 2026-11-25) → NPM host (npm-hosts.py).
 
 ### SymOS update feed (2026-11-25, Claude)

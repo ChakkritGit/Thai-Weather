@@ -1,8 +1,12 @@
 //! SymOS accounts (accounts.chakkritton.com): a SymOS device's online account, so a forgotten passcode can be
 //! reset (the owner, 2026-11-25).
 //!
-//! An account is an e-mail address, a name and a password (Argon2id). Signing in gives a session token: 32 random
-//! bytes, of which only the SHA-256 is stored, good for 180 days. Each device of an account keeps an escrow here:
+//! An account is an e-mail address, a name and a proof: a value the device derives from the password (`proof`), kept
+//! here as an Argon2id hash. The password itself opens the escrows below, so a device never sends it. Accounts from
+//! before that hold a hash of the password (scheme 1): at their next sign-in the device shows that it knows that hash
+//! (`mover`) and gives its proof (scheme 2). SymOS 0.1 still sends the password; its proof is then derived here.
+//!
+//! Signing in gives a session token: 32 random bytes, of which only the SHA-256 is stored, good for 180 days. Each device of an account keeps an escrow here:
 //! its home's recovery key, wrapped on the device with a key derived from the account password, so neither this
 //! service nor its database ever holds the recovery key itself. Changing the password sends every escrow wrapped
 //! again. Nothing here sends e-mail, so addresses are not verified.
@@ -17,7 +21,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use argon2::{Argon2, PasswordHasher, PasswordVerifier};
+use argon2::{Algorithm, Argon2, Params, PasswordHasher, PasswordVerifier, Version};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State},
@@ -25,11 +29,15 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD},
+};
 use rand::{TryRng, rngs::SysRng};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 use tokio::sync::{RwLock, Semaphore};
 use tokio_postgres::{Client, NoTls};
 
@@ -48,6 +56,7 @@ create table if not exists accounts (
   password text not null,
   created timestamptz not null default now()
 );
+alter table accounts add column if not exists scheme smallint not null default 1;
 create table if not exists sessions (
   token bytea primary key,
   account bigint not null references accounts on delete cascade,
@@ -131,6 +140,8 @@ enum Error {
     Unauthorized,
     WrongPassword,
     Taken,
+    /// An account of scheme 1: the salt of its hash, for the device to move it
+    Move(String),
     NotFound,
     TooMany,
     Unavailable,
@@ -138,10 +149,14 @@ enum Error {
 
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
+        if let Error::Move(salt) = self {
+            return (StatusCode::CONFLICT, Json(json!({ "error": "move", "salt": salt }))).into_response();
+        }
         let (status, code) = match self {
             Error::Bad(why) => (StatusCode::BAD_REQUEST, why),
             Error::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             Error::WrongPassword => (StatusCode::UNAUTHORIZED, "wrong-email-or-password"),
+            Error::Move(_) => (StatusCode::CONFLICT, "move"),
             Error::Taken => (StatusCode::CONFLICT, "email-taken"),
             Error::NotFound => (StatusCode::NOT_FOUND, "not-found"),
             Error::TooMany => (StatusCode::TOO_MANY_REQUESTS, "too-many-attempts"),
@@ -176,6 +191,62 @@ fn check_password(p: &str) -> Result<(), Error> {
         0..8 => Err(Error::Bad("password-too-short")),
         8..=256 => Ok(()),
         _ => Err(Error::Bad("password-too-long")),
+    }
+}
+
+/// What a device sends for the password, as symos-account derives it (system/symos-account in SymOS: keep both the same).
+/// It says nothing of the key that wraps an escrow: that one has another salt.
+fn proof(password: &str, email: &str) -> Result<String, Error> {
+    let salt = Sha256::digest(format!("symos-account:{email}"));
+    let params = Params::new(64 * 1024, 3, 1, Some(32)).map_err(|_| Error::Unavailable)?;
+    let mut key = [0u8; 32];
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into(password.as_bytes(), &salt[..16], &mut key)
+        .map_err(|_| Error::Unavailable)?;
+    Ok(labelled("symos-account sign in 2", &key))
+}
+
+/// Shows that a device can make the stored hash of scheme 1. Labelled, so that a salt which this service might choose
+/// never has a device send a bare Argon2 of the password: with the right salt that is an escrow's key.
+fn mover(hash: &[u8]) -> String {
+    labelled("symos-account move 1", hash)
+}
+
+fn labelled(label: &str, key: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::new().chain_update(label).chain_update([0]).chain_update(key).finalize())
+}
+
+fn check_proof(p: &str) -> Result<(), Error> {
+    let ok = p.len() == 43 && URL_SAFE_NO_PAD.decode(p).is_ok();
+    ok.then_some(()).ok_or(Error::Bad("bad-proof"))
+}
+
+/// The salt and the hash within a stored `$argon2id$v=19$m=19456,t=2,p=1$SALT$HASH`
+fn parts(stored: &str) -> Option<(&str, Vec<u8>)> {
+    let mut end = stored.rsplit('$');
+    let hash = STANDARD_NO_PAD.decode(end.next()?).ok()?;
+    end.next().map(|salt| (salt, hash))
+}
+
+/// A person's secret in a request: a proof, or the password from a SymOS that still sends it
+#[derive(Deserialize, Default)]
+struct Secret {
+    password: Option<String>,
+    proof: Option<String>,
+}
+
+impl Secret {
+    /// As a proof, for `email`
+    async fn proof(self, app: &App, email: &str) -> Result<String, Error> {
+        match (self.proof, self.password) {
+            (Some(p), _) => check_proof(&p).map(|()| p),
+            (None, Some(password)) => {
+                check_password(&password)?;
+                let (_turn, email) = (app.hashing.acquire().await.map_err(|_| Error::Unavailable)?, email.to_string());
+                tokio::task::spawn_blocking(move || proof(&password, &email)).await.map_err(|_| Error::Unavailable)?
+            }
+            _ => Err(Error::Bad("no-password")),
+        }
     }
 }
 
@@ -269,7 +340,8 @@ async fn signed_in(app: &App, headers: &HeaderMap) -> Result<(Arc<Client>, i64, 
 struct SignUp {
     email: String,
     name: String,
-    password: String,
+    #[serde(flatten)]
+    secret: Secret,
     #[serde(default)]
     label: String,
 }
@@ -283,12 +355,12 @@ async fn sign_up(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<Si
     if name.is_empty() {
         return Err(Error::Bad("bad-name"));
     }
-    check_password(&b.password)?;
-    let hashed = hash(&app, b.password).await?;
+    let proof = b.secret.proof(&app, &email).await?;
+    let hashed = hash(&app, proof).await?;
     let db = app.db.get().await?;
     let row = db
         .query_opt(
-            "insert into accounts (email, name, password) values ($1, $2, $3) on conflict (email) do nothing returning id",
+            "insert into accounts (email, name, password, scheme) values ($1, $2, $3, 2) on conflict (email) do nothing returning id",
             &[&email, &name, &hashed],
         )
         .await?;
@@ -300,7 +372,11 @@ async fn sign_up(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<Si
 #[derive(Deserialize)]
 struct SignIn {
     email: String,
-    password: String,
+    #[serde(flatten)]
+    secret: Secret,
+    /// The answer to `move`, sent with the proof
+    #[serde(default)]
+    moves: Option<String>,
     #[serde(default)]
     label: String,
 }
@@ -312,10 +388,28 @@ async fn sign_in(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<Si
         return Err(Error::TooMany);
     }
     let db = app.db.get().await?;
-    let row = db.query_opt("select id, name, password from accounts where email = $1", &[&email]).await?;
+    let row = db.query_opt("select id, name, password, scheme from accounts where email = $1", &[&email]).await?;
     let stored = row.as_ref().map(|r| r.get::<_, String>(2));
-    if !verify(&app, b.password, stored).await? {
-        return Err(Error::WrongPassword);
+    if row.as_ref().is_some_and(|r| r.get::<_, i16>(3) == 1) {
+        let old = stored.unwrap_or_default();
+        let (salt, hashed) = parts(&old).ok_or(Error::Unavailable)?;
+        let right = match (&b.secret.password, &b.moves) {
+            (Some(password), _) => verify(&app, password.clone(), Some(old.clone())).await?,
+            (None, Some(moves)) => bool::from(mover(&hashed).as_bytes().ct_eq(moves.as_bytes())),
+            (None, None) => return Err(Error::Move(salt.to_string())),
+        };
+        if !right {
+            return Err(Error::WrongPassword);
+        }
+        // Moved only if it is still as it was read: another device may be first
+        let new = hash(&app, b.secret.proof(&app, &email).await?).await?;
+        db.execute("update accounts set password = $2, scheme = 2 where email = $1 and password = $3", &[&email, &new, &old]).await?;
+    } else {
+        // Too short or too long is as wrong as any other
+        let proof = b.secret.proof(&app, &email).await.map_err(|e| if matches!(e, Error::Bad(_)) { Error::WrongPassword } else { e })?;
+        if !verify(&app, proof, stored).await? {
+            return Err(Error::WrongPassword);
+        }
     }
     let row = row.ok_or(Error::WrongPassword)?;
     let token = new_session(&db, row.get(0), &b.label).await?;
@@ -343,16 +437,21 @@ async fn account(State(app): State<Shared>, headers: HeaderMap) -> Result<Json<V
     Ok(Json(json!({ "email": me.get::<_, String>(0), "name": me.get::<_, String>(1), "devices": devices })))
 }
 
-#[derive(Deserialize)]
-struct Password {
-    password: String,
+/// Whether `secret` is the account's. One that is signed in and still of scheme 1 has a device that sends passwords.
+async fn owns(app: &App, db: &Client, account: i64, secret: Secret) -> Result<bool, Error> {
+    let row = db.query_one("select password, scheme, email from accounts where id = $1", &[&account]).await?;
+    let given = match (row.get::<_, i16>(1), secret) {
+        (1, Secret { password: Some(password), .. }) => password,
+        (1, _) => return Err(Error::Bad("sign-in-again")),
+        (_, secret) => secret.proof(app, row.get(2)).await?,
+    };
+    verify(app, given, Some(row.get(0))).await
 }
 
 /// Deletes the account, its sessions and escrows; the password again, so a stolen token cannot
-async fn delete_account(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<Password>) -> Result<StatusCode, Error> {
+async fn delete_account(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<Secret>) -> Result<StatusCode, Error> {
     let (db, account, _) = signed_in(&app, &headers).await?;
-    let stored: String = db.query_one("select password from accounts where id = $1", &[&account]).await?.get(0);
-    if !verify(&app, b.password, Some(stored)).await? {
+    if !owns(&app, &db, account, b).await? {
         return Err(Error::WrongPassword);
     }
     db.execute("delete from accounts where id = $1", &[&account]).await?;
@@ -361,8 +460,10 @@ async fn delete_account(State(app): State<Shared>, headers: HeaderMap, Json(b): 
 
 #[derive(Deserialize)]
 struct NewPassword {
-    password: String,
-    new_password: String,
+    #[serde(flatten)]
+    secret: Secret,
+    new_password: Option<String>,
+    new_proof: Option<String>,
     /// Every device's escrow, wrapped again with the new password (the device id to the escrow)
     #[serde(default)]
     escrows: HashMap<String, String>,
@@ -372,23 +473,23 @@ struct NewPassword {
 /// other session ends.
 async fn change_password(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<NewPassword>) -> Result<StatusCode, Error> {
     let (db, account, hashed) = signed_in(&app, &headers).await?;
-    check_password(&b.new_password)?;
     for (id, escrow) in &b.escrows {
         device_id(id)?;
         check_escrow(escrow)?;
     }
-    let stored: String = db.query_one("select password from accounts where id = $1", &[&account]).await?.get(0);
-    if !verify(&app, b.password, Some(stored)).await? {
+    let email: String = db.query_one("select email from accounts where id = $1", &[&account]).await?.get(0);
+    let new = Secret { password: b.new_password, proof: b.new_proof }.proof(&app, &email).await?;
+    if !owns(&app, &db, account, b.secret).await? {
         return Err(Error::WrongPassword);
     }
     let known: Vec<String> = db.query("select device from devices where account = $1", &[&account]).await?.iter().map(|r| r.get(0)).collect();
     if known.len() != b.escrows.len() || known.iter().any(|d| !b.escrows.contains_key(d)) {
         return Err(Error::Bad("escrows-incomplete"));
     }
-    let new_hash = hash(&app, b.new_password).await?;
+    let new_hash = hash(&app, new).await?;
     db.batch_execute("begin").await?;
     let done = async {
-        db.execute("update accounts set password = $2 where id = $1", &[&account, &new_hash]).await?;
+        db.execute("update accounts set password = $2, scheme = 2 where id = $1", &[&account, &new_hash]).await?;
         for (id, escrow) in &b.escrows {
             db.execute("update devices set escrow = $3, updated = now() where account = $1 and device = $2", &[&account, id, escrow])
                 .await?;
@@ -566,14 +667,26 @@ mod tests {
     }
 
     /// Made by argon2 0.5.3, which hashed the first accounts' passwords
+    const OLD: &str = "$argon2id$v=19$m=19456,t=2,p=1$BwcHBwcHBwcHBwcHBwcHBw$83A5XRPcMB1ZpLKQ/0l1ZYTreWbv3evNw2tY0Aa71gs";
+
     #[test]
     fn passwords_hashed_by_the_older_argon2_still_open() {
-        let old = "$argon2id$v=19$m=19456,t=2,p=1$BwcHBwcHBwcHBwcHBwcHBw$83A5XRPcMB1ZpLKQ/0l1ZYTreWbv3evNw2tY0Aa71gs";
+        let old = OLD;
         let check = |p: &str| Argon2::default().verify_password(p.as_bytes(), old).is_ok();
         assert!(check("รหัสผ่าน long enough"));
         assert!(!check("รหัสผ่าน long enougH"));
         let new = Argon2::default().hash_password(b"long enough").unwrap().to_string();
         assert_eq!(new.rsplitn(3, '$').last(), old.rsplitn(3, '$').last(), "same cost and version");
+    }
+
+    /// The same words, address and results stand in SymOS's symos-account: both ends derive alike
+    #[test]
+    fn a_proof_is_what_symos_derives() {
+        assert_eq!(proof("รหัสผ่าน long enough", "someone@example.com").unwrap(), "M2Hh8fHAFrX-2917qO8hWuvf8Kp7AD88YWhLTcYXIDU");
+        let (salt, hashed) = parts(OLD).unwrap();
+        assert_eq!((salt, mover(&hashed).as_str()), ("BwcHBwcHBwcHBwcHBwcHBw", "RmGr7Qfcgnq1gPTahcjc4oTb3l0gQpyWDPoKrufVGTU"));
+        assert!(check_proof("M2Hh8fHAFrX-2917qO8hWuvf8Kp7AD88YWhLTcYXIDU").is_ok());
+        assert!(check_proof("long enough").is_err());
     }
 
     #[test]
