@@ -437,23 +437,26 @@ async fn account(State(app): State<Shared>, headers: HeaderMap) -> Result<Json<V
     Ok(Json(json!({ "email": me.get::<_, String>(0), "name": me.get::<_, String>(1), "devices": devices })))
 }
 
-/// Whether `secret` is the account's. One that is signed in and still of scheme 1 has a device that sends passwords.
-async fn owns(app: &App, db: &Client, account: i64, secret: Secret) -> Result<bool, Error> {
+/// The stored hash when `secret` is the account's. One that is signed in and still of scheme 1 has a device that sends passwords.
+async fn owns(app: &App, db: &Client, account: i64, secret: Secret) -> Result<String, Error> {
+    // A stolen session must not be a way to try passwords
+    if !app.limits.allow(&format!("own:{account}"), 10, Duration::from_secs(900)) {
+        return Err(Error::TooMany);
+    }
     let row = db.query_one("select password, scheme, email from accounts where id = $1", &[&account]).await?;
     let given = match (row.get::<_, i16>(1), secret) {
         (1, Secret { password: Some(password), .. }) => password,
         (1, _) => return Err(Error::Bad("sign-in-again")),
         (_, secret) => secret.proof(app, row.get(2)).await?,
     };
-    verify(app, given, Some(row.get(0))).await
+    let stored: String = row.get(0);
+    if verify(app, given, Some(stored.clone())).await? { Ok(stored) } else { Err(Error::WrongPassword) }
 }
 
 /// Deletes the account, its sessions and escrows; the password again, so a stolen token cannot
 async fn delete_account(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<Secret>) -> Result<StatusCode, Error> {
     let (db, account, _) = signed_in(&app, &headers).await?;
-    if !owns(&app, &db, account, b).await? {
-        return Err(Error::WrongPassword);
-    }
+    owns(&app, &db, account, b).await?;
     db.execute("delete from accounts where id = $1", &[&account]).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -469,8 +472,20 @@ struct NewPassword {
     escrows: HashMap<String, String>,
 }
 
-/// A new password: the old one again, and every escrow wrapped with the new one, all in one transaction. Every
-/// other session ends.
+/// All of a new password in one statement, which Postgres does whole or not at all. Not with `begin`: every request
+/// shares one connection, so another's work would be within it, and go with it when it is rolled back.
+const NEW_PASSWORD: &str = "
+with changed as (
+  update accounts set password = $2, scheme = 2 where id = $1 and password = $3 returning id
+), wrapped as (
+  update devices d set escrow = n.escrow, updated = now()
+  from unnest($4::text[], $5::text[]) as n (device, escrow), changed c where d.account = c.id and d.device = n.device
+), ended as (
+  delete from sessions s using changed c where s.account = c.id and s.token <> $6
+)
+select count(*) from changed";
+
+/// A new password: the old one again, and every escrow wrapped with the new one. Every other session ends.
 async fn change_password(State(app): State<Shared>, headers: HeaderMap, Json(b): Json<NewPassword>) -> Result<StatusCode, Error> {
     let (db, account, hashed) = signed_in(&app, &headers).await?;
     for (id, escrow) in &b.escrows {
@@ -479,31 +494,17 @@ async fn change_password(State(app): State<Shared>, headers: HeaderMap, Json(b):
     }
     let email: String = db.query_one("select email from accounts where id = $1", &[&account]).await?.get(0);
     let new = Secret { password: b.new_password, proof: b.new_proof }.proof(&app, &email).await?;
-    if !owns(&app, &db, account, b.secret).await? {
-        return Err(Error::WrongPassword);
-    }
+    let old = owns(&app, &db, account, b.secret).await?;
     let known: Vec<String> = db.query("select device from devices where account = $1", &[&account]).await?.iter().map(|r| r.get(0)).collect();
     if known.len() != b.escrows.len() || known.iter().any(|d| !b.escrows.contains_key(d)) {
         return Err(Error::Bad("escrows-incomplete"));
     }
     let new_hash = hash(&app, new).await?;
-    db.batch_execute("begin").await?;
-    let done = async {
-        db.execute("update accounts set password = $2, scheme = 2 where id = $1", &[&account, &new_hash]).await?;
-        for (id, escrow) in &b.escrows {
-            db.execute("update devices set escrow = $3, updated = now() where account = $1 and device = $2", &[&account, id, escrow])
-                .await?;
-        }
-        db.execute("delete from sessions where account = $1 and token <> $2", &[&account, &hashed]).await?;
-        Ok::<_, tokio_postgres::Error>(())
-    }
-    .await;
-    match done {
-        Ok(()) => db.batch_execute("commit").await?,
-        Err(e) => {
-            let _ = db.batch_execute("rollback").await;
-            return Err(e.into());
-        }
+    let (ids, wrapped): (Vec<String>, Vec<String>) = b.escrows.into_iter().unzip();
+    let changed = db.query_one(NEW_PASSWORD, &[&account, &new_hash, &old, &ids, &wrapped, &hashed]).await?.get::<_, i64>(0);
+    // Changed by another device since it was read
+    if changed == 0 {
+        return Err(Error::WrongPassword);
     }
     Ok(StatusCode::NO_CONTENT)
 }
