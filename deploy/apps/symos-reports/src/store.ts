@@ -29,6 +29,8 @@ export interface Note {
 export type Draft = Pick<Report, 'lang' | 'version' | 'board' | 'area' | 'what' | 'steps' | 'contact'>
 
 const DAY = 86_400_000
+/** The same report again within this long is the same press of the button. */
+const TWICE = 10_000
 /** Closed reports lose the way to reach the person at once and go for good after this long, all others after a year. */
 const KEEP_CLOSED = 90 * DAY
 const KEEP = 365 * DAY
@@ -59,9 +61,12 @@ export class Store {
   }
 
   add(draft: Draft, state: State, now = Date.now()): string {
+    // The button pressed twice, and nothing else: the address opens the report, so another person who writes the same
+    // words must never be given it
     const same = this.db
-      .query<{ code: string }, [string, number]>('SELECT code FROM reports WHERE what = ? AND created > ? ORDER BY id DESC LIMIT 1')
-      .get(draft.what, now - DAY)
+      .query<{ code: string }, Record<string, string | number>>(`SELECT code FROM reports WHERE created > $since AND lang = $lang AND version = $version
+        AND board = $board AND area = $area AND what = $what AND steps = $steps AND contact = $contact ORDER BY id DESC LIMIT 1`)
+      .get({ ...draft, since: now - TWICE })
     if (same) return same.code
     const code = newCode()
     this.db

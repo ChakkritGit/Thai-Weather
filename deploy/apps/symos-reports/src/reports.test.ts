@@ -52,6 +52,15 @@ test('the same words twice are one report, and one visitor cannot flood', async 
   expect(store.list()).toHaveLength(3)
 })
 
+test('another person with the same words gets a report of their own', () => {
+  const { store } = make()
+  const draft = { lang: 'en' as const, version: '0.1', board: 'vm' as const, area: 'start' as const, what: 'It does not start', steps: '', contact: '' }
+  const now = Date.now(), mine = store.add(draft, 'new', now)
+  expect(store.add(draft, 'new', now + 2_000)).toBe(mine)
+  expect(store.add({ ...draft, contact: 'you' }, 'new', now + 2_000)).not.toBe(mine)
+  expect(store.add(draft, 'new', now + 60_000)).not.toBe(mine)
+})
+
 test('the owner answers, the person sees it, writes again, and deletes', async () => {
   const { app, desk, store } = make()
   const to = (await app.handle(form('/report/new', whole))).headers.get('location') ?? ''
