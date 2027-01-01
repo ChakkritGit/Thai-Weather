@@ -1,8 +1,9 @@
 import { Elysia, t } from 'elysia'
+import { downloads } from './counts'
 import { STATES, type Report, type Store } from './store'
 
 /** The owner's side, reached through Dock alone (its nginx asks for the sign-in first; this network has no other door). */
-export function deskApp(store: Store) {
+export function deskApp(store: Store, counts = process.env.COUNTS_DIR ?? '/counts') {
   const state = t.Union(STATES.map((s) => t.Literal(s)))
   return new Elysia()
     // JSON only: a form on another site cannot send that without asking first
@@ -11,6 +12,7 @@ export function deskApp(store: Store) {
     })
     .get('/healthz', () => 'ok')
     .get('/symos-reports', ({ query }) => ({ counts: store.counts(), reports: store.list(query.state).map(({ code: _, ...r }) => r) }), { query: t.Object({ state: t.Optional(state) }) })
+    .get('/symos-reports/downloads', () => downloads(counts))
     .get('/symos-reports/:id', ({ params, status }) => {
       const r = store.byId(params.id)
       return r ? { ...r, notes: store.notes(r.id) } : status(404, { error: 'no such report' })

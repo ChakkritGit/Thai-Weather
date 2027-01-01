@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { expect, test } from 'bun:test'
 import { deskApp, watch } from './desk'
 import { Limits } from './limits'
@@ -104,4 +106,18 @@ test('one word to the chat for what is new, at most once an hour, and old report
 test('text is cleaned of what cannot be seen', () => {
   expect(clean('a\u0000b\u202ec\r\nd', 99)).toBe('a b c\nd')
   expect(clean('x'.repeat(50), 10)).toHaveLength(10)
+})
+
+test('downloads are summed by day and file, and a folder that is not there is no fault', async () => {
+  const dir = mkdtempSync(`${tmpdir()}/counts-`)
+  writeFileSync(`${dir}/2027-01-02.log`, '/files/a.img.xz\n/kit/k.tar.gz\n/files/a.img.xz\n/files/../x\n')
+  writeFileSync(`${dir}/2027-01-01.log`, '/files/a.img.xz\n')
+  writeFileSync(`${dir}/unknown.log`, '/files/a.img.xz\n')
+  const ask = async (counts: string) => (await deskApp(new Store(':memory:'), counts).handle(new Request('http://localhost/symos-reports/downloads'))).json()
+  expect(await ask(dir)).toEqual({
+    total: { 'a.img.xz': 3, 'k.tar.gz': 1 },
+    days: [{ day: '2027-01-02', files: { 'a.img.xz': 2, 'k.tar.gz': 1 } }, { day: '2027-01-01', files: { 'a.img.xz': 1 } }],
+  })
+  rmSync(dir, { recursive: true })
+  expect(await ask(dir)).toEqual({ total: {}, days: [] })
 })

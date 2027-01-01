@@ -8,6 +8,9 @@ SQLite file on the volume `symos-reports`, two containers of one image:
 - `symos-reports-desk` (8081): the owner's side, behind Dock (More > Problem reports). Tells Dock's chat how many reports are new, at most once an
   hour, never what they say.
 
+The desk also gives Dock the downloads by day (`src/counts.ts`, More > SymOS downloads). The site's nginx writes them to
+`/opt/symos-counts` (owned by 101), a file a day, a line a download, the file's name alone: no address, no time.
+
 No address of a visitor is stored: limits (5 an hour, 15 a day, 200 a day in all) go by a keyed hash in memory. Contacts go when a report is
 closed, closed reports after 90 days, all others after a year. The daily backup bundle holds the volume.
 

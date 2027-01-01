@@ -1889,6 +1889,22 @@ async function reportsView(token) {
   await load();
 }
 
+/** How often SymOS and its kit were fetched from the site, by day; the site writes file names only (apps/symos-reports, counts.ts) */
+async function downloadsView(token) {
+  const list = h('div', { class: 'stack' }, h('div', { class: 'list no-enter' }, ...skelRows(2).children));
+  const load = async () => {
+    const { total, days } = await api('/symos-reports/downloads');
+    if (token !== viewToken) return;
+    const rows = (files) => Object.entries(files).sort((a, b) => b[1] - a[1]).map(([name, n]) => h('p', {}, h('b', {}, fmtNum(n)), ` ${name}`));
+    const some = days.filter((d) => Object.keys(d.files).length);
+    list.replaceChildren(...(some.length
+      ? [card(tx('ทั้งหมด'), tx('นับเมื่อเริ่มดาวน์โหลด ไม่เก็บ IP'), rows(total)), ...some.slice(0, 60).map((d) => card(d.day, '', rows(d.files)))]
+      : [h('p', { class: 'empty' }, tx('ยังไม่มีการดาวน์โหลดที่นับไว้'))]));
+  };
+  shell(topBar(tx('ยอดดาวน์โหลด SymOS'), { back: '#/more', onRefresh: () => load() }), list, tabs('#/more'));
+  await load();
+}
+
 // ------------------------------------------------------------------ more: backup + chat
 function moreView() {
   const item = (href, ic, title, sub, extra) => h('a', { class: 'row', href },
@@ -1903,6 +1919,7 @@ function moreView() {
       item('#/database', 'disk', tx('ฐานข้อมูล'), tx('ดูและจัดการตาราง PostgreSQL')),
       item('#/backup', 'archive', tx('สำรองข้อมูล'), tx('ไฟล์สำรองทั้งเซิร์ฟเวอร์ และวิธีกู้คืน')),
       item('#/reports', 'alert', tx('ปัญหาที่แจ้งเข้ามา'), tx('จากหน้าแจ้งปัญหาของ SymOS ตอบกลับและเปลี่ยนสถานะได้')),
+      item('#/downloads', 'archive', tx('ยอดดาวน์โหลด SymOS'), tx('นับรายวันจากเว็บไซต์ แยกตามไฟล์')),
       item('#/display', 'contrast', tx('การแสดงผล'), displaySummary())),
     tabs('#/more'));
 }
@@ -2222,6 +2239,7 @@ async function route() {
     else if (hash === '#/web') await webView(token);
     else if (hash === '#/backup') await backupView(token);
     else if (hash === '#/reports') await reportsView(token);
+    else if (hash === '#/downloads') await downloadsView(token);
     else if (hash === '#/database') await databaseView(token, { h, tx, api, shell, topBar, tabs, handleError, fmtBytes, isCurrent: (t) => t === viewToken });
     else if (hash === '#/display') displayView();
     else if (hash === '#/more') moreView();
