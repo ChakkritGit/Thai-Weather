@@ -428,6 +428,9 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   8080. Everything it serves is in `/opt/symos-site`: `site/` (the pages), `files/` (the downloads, about 1.2 GB) and its own
   `nginx.conf`, which sets all headers. The SymOS repo fills it: `scripts/publish-site.sh [--files out]` builds, checks the files
   against the sums on the pages, tries the rules in a throwaway container and swaps all of it in.
+- **Developer kit and documentation** (2027-01-01): `/developers`, `/docs` and `/kit/` on the same site. `kit/` in `/opt/symos-site`
+  holds `install.sh` and the kit's archive; the SymOS repo makes them with `scripts/kit.sh` and sends them with
+  `scripts/publish-site.sh --kit out/kit`. SymKit, the template and the tools are under MIT.
 - **Proxy**: a server block in `deploy/hardening/npm-http.conf` (no temporary files, so a large download does not fill the disk; log
   `proxy-host-9002`), a proxied A record `symos`. **Update feed**: `updates.chakkritton.com/symos/latest.json`, signed on the Mac by
   the SymOS repo's `scripts/publish-update.sh`. **Watched** by the status page (`symos`, `/healthz`).
