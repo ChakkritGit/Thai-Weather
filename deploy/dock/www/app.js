@@ -1,7 +1,7 @@
 // Dock – a minimal Docker dashboard on top of Portainer's API (same origin, /api/* is proxied).
 // No dependencies. All text from the server goes in via textContent, never as HTML.
 import { chart } from './charts.js';
-import { BRANDS } from './brands.js';
+import { BRANDS } from './brands.js?v=20270101a';
 import { roll } from './roll.js';
 import { LANG, LANGS, LOCALE, THEMES, setLang, setTheme, theme, tx } from './i18n.js';
 import { databaseView } from './database.js';
@@ -306,18 +306,20 @@ function nameOf(c) {
 const SERVICES = {
   'apps/web': ['nextdotjs', tx('ฟ้าละเอียด')], 'apps/api': ['fastapi', tx('ฟ้าละเอียด')], 'apps/verify': ['python', tx('ฟ้าละเอียด')],
   'apps/weather-web-api': ['rust', tx('ฟ้าละเอียด')],
-  'apps/portfolio': ['nextdotjs', 'Portfolio'], 'apps/portfolio-api': ['rust', 'Portfolio'], 'apps/media': ['bun', 'Portfolio'],
+  'apps/portfolio': ['nextdotjs', 'Portfolio'], 'apps/portfolio-api': ['rust', 'Portfolio'], 'apps/media': ['bun', 'Portfolio'], 'apps/portfolio-gallery': ['nextdotjs', 'Portfolio'],
   'apps/expenses': ['nextdotjs', 'Spent/Cost'], 'apps/reminders': ['bun', 'Spent/Cost'],
   'apps/whiteboard': ['nextdotjs', 'Whiteboard'], 'apps/rooms': ['bun', 'Whiteboard'],
   'apps/drive-music': ['nextdotjs', 'Drive Music'], 'apps/sync': ['bun', 'Drive Music'],
   'apps/calorieflow': ['nextdotjs', 'CalorieFlow'], 'apps/calorieflow-api': ['rust', 'CalorieFlow'], 'apps/turn': ['webrtc', 'CalorieFlow'],
   'apps/kpi': ['nextdotjs', 'KPI Log'],
+  'apps/symos-site': ['nginx', 'SymOS'], 'apps/symos-updates': ['nginx', 'SymOS'], 'apps/symos-accounts': ['rust', 'SymOS'], 'apps/symos-accounts-db': ['postgresql', 'SymOS'],
+  'apps/symos-reports': ['bun', 'SymOS'], 'apps/symos-reports-desk': ['bun', 'SymOS'],
   'apps/db': ['postgresql', tx('ฐานข้อมูล')], 'apps/rest': ['postgresql', tx('ฐานข้อมูล')], 'apps/dbgw': ['bun', tx('ฐานข้อมูล')], 'apps/database': ['rust', tx('ฐานข้อมูล')],
   'apps/health': ['bun', tx('ระบบส่วนกลาง')], 'apps/status': ['bun', tx('ระบบส่วนกลาง')], 'apps/analytics': ['bun', tx('ระบบส่วนกลาง')], 'apps/backup': ['bun', tx('ระบบส่วนกลาง')], 'apps/chat': ['bun', tx('ระบบส่วนกลาง')],
   'server/nginx-proxy-manager': ['nginxproxymanager', tx('จัดการเซิร์ฟเวอร์')], 'server/portainer': ['portainer', tx('จัดการเซิร์ฟเวอร์')],
   'server/dock': ['nginx', tx('จัดการเซิร์ฟเวอร์')], 'server/dock-metrics': ['bun', tx('จัดการเซิร์ฟเวอร์')],
 };
-const GROUP_ORDER = [tx('ฟ้าละเอียด'), 'Portfolio', 'Spent/Cost', 'Whiteboard', 'Drive Music', 'CalorieFlow', 'KPI Log', tx('ฐานข้อมูล'), tx('ระบบส่วนกลาง'), tx('จัดการเซิร์ฟเวอร์')];
+const GROUP_ORDER = [tx('ฟ้าละเอียด'), 'Portfolio', 'Spent/Cost', 'Whiteboard', 'Drive Music', 'CalorieFlow', 'KPI Log', 'SymOS', tx('ฐานข้อมูล'), tx('ระบบส่วนกลาง'), tx('จัดการเซิร์ฟเวอร์')];
 function serviceOf(c) {
   const l = labelsOf(c);
   const known = SERVICES[`${l['com.docker.compose.project']}/${l['com.docker.compose.service']}`];
