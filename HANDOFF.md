@@ -328,6 +328,11 @@ container as the server down: a Dock alert and a push, 2026-12-07):
   intact, no security event for the candidate since it was neither compose nor privileged; rollback tag removed
   after). /root cleaned of 47 old deploy logs, scripts and backups; left: `origin-ca` (the two SymOS
   accounts-DB dumps of December 1 and 3 were deleted 2026-12-24 with the owner's yes; the nightly backup has that database).
+- **Patches (checked 2027-01-01, a fresh Trivy scan + host + npm audit):** host has nothing pending. Ten containers still ran
+  an `apps-rust` image that no longer had a name, so the scan skipped them: recreated on the current one (2026-12-26), all
+  healthy. Left: `apps-turn` sqlite-libs 3.54.1-r2 (2 HIGH, built 12-30: from 2027-01-13 by the 14-day rule; coturn's
+  SQLite file is in an empty tmpfs), krb5 1.22.5 in `apps-db` and `apps-turn` (from 2027-01-02), `ws` 8.23.4 in Whiteboard (12-18; only
+  its local `scripts/server.mjs`, the live rooms are Rust), minimatch in ESLint. Portainer's 4 HIGH wait for its makers.
 - **Patches (checked 2026-12-24, nightly Trivy + host + npm audit + OSV):** host has nothing pending, no fixable
   CRITICAL/HIGH in our images. Waiting for the 14-day rule: krb5 1.22.5 in `apps-db` and `apps-turn` (built 12-19, from
   2027-01-02; only a Kerberos server is affected). Waiting for others: Portainer's 4 fixable HIGH (2.45.6 is its newest),
@@ -420,6 +425,12 @@ Performance moves ±10 between runs. The map page renders on the server now; onl
 browser-only reads (localStorage, navigator) in effects so the two renders match.
 
 ## 9. Recent changes (2026-10-14 → 29)
+
+### Dock: a group for SymOS, and Docker's new mark (2027-01-01, Claude)
+
+- SymOS's six containers are a group of their own (`SERVICES` and `GROUP_ORDER` in `deploy/dock/www/app.js`), and
+  `portfolio-gallery` is in Portfolio. A service that is not in `SERVICES` falls into the group "apps" with Docker's mark.
+- Docker's mark is the one of November 2026 (simple-icons 16.42.0, #6172FF) in `brands.js`.
 
 ### SymOS's website, open: symos.chakkritton.com (2026-12-26, Claude)
 
