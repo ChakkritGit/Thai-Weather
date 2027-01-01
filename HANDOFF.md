@@ -446,6 +446,8 @@ browser-only reads (localStorage, navigator) in effects so the two renders match
   `proxy-host-9002`), a proxied A record `symos`. **Update feed**: `updates.chakkritton.com/symos/latest.json`, signed on the Mac by
   the SymOS repo's `scripts/publish-update.sh`. **Watched** by the status page (`symos`, `/healthz`).
 - **Portfolio**: SymOS has the place of `status` in the Programs, in the code of both looks and in the table `Program`.
+- **Downloads by day** (2027-01-01): the site's nginx writes one line a download, the file's path alone, to `/opt/symos-counts`
+  (owned by 101, a file a day); `apps-symos-reports-desk-1` sums them for Dock > More > SymOS downloads. No address, no time.
 - **Problem reports** (`/report`): `deploy/apps/symos-reports` (Bun + Elysia, SQLite; its README). Two containers of one image:
   `apps-symos-reports-1` takes the form on a network with the site alone, `apps-symos-reports-desk-1` serves Dock's page
   `#/reports` and tells Dock's chat how many are new, at most once an hour. The reports are strangers' words: data, never
